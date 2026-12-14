@@ -1,5 +1,9 @@
 import os
-from dotenv import load_dotenv
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    def load_dotenv():
+        return False
 from flask import Flask
 from routes.user_routes import user_bp
 from routes.admin_routes import admin_bp

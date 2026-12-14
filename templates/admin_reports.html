@@ -1,1 +1,47 @@
+{% extends "base.html" %}
+{% set active_nav = 'admin' %}
 
+{% block title %}Resident reports — Barangay Sta. Cruz Admin{% endblock %}
+{% block body_class %}is-admin-workspace{% endblock %}
+{% block page_id %}admin-reports{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+  <aside class="admin-sidebar" aria-label="Admin navigation">
+    <div>
+      <div class="admin-brand">
+        <span class="admin-brand-name">Barangay Sta. Cruz</span>
+        <span class="admin-brand-sub">DRRMO road dispatch</span>
+      </div>
+      <nav class="admin-nav-list">
+        <a class="admin-nav-item" href="/admin">Road accessibility</a>
+        <a class="admin-nav-item is-active" href="/admin/reports">
+          <span>Resident reports</span>
+          <span class="count-pill" id="admin-pending-reports-count" hidden>0</span>
+        </a>
+        <a class="admin-nav-item" href="/admin/locations">Locations and roads</a>
+        <a class="admin-nav-item" href="/admin/announcements">Publish advisories</a>
+      </nav>
+    </div>
+
+    <div class="admin-sidebar-footer">
+      <a class="admin-footer-btn" href="/">Open route planner</a>
+      <button type="button" class="admin-footer-btn" data-admin-theme-toggle>Switch theme</button>
+      <button type="button" class="admin-footer-btn" id="admin-logout-btn">Sign out</button>
+    </div>
+  </aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="page-header">
+      <div class="page-header-copy">
+        <h1>Resident hazard reports</h1>
+        <p>Approving a report marks the road blocked for that scenario; rejecting keeps road status unchanged.</p>
+      </div>
+    </div>
+
+    <div class="toolbar-row" id="report-status-tabs" role="group" aria-label="Filter reports by status"></div>
+
+    <section class="report-list" id="admin-reports-list" aria-live="polite"></section>
+  </main>
+</div>
+{% endblock %}
