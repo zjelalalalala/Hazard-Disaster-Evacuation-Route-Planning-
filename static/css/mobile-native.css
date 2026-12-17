@@ -1,0 +1,114 @@
+/* ==========================================================================
+   Mobile-Native Platform Layer (mobile-native + apple-design)
+   ========================================================================== */
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+body.is-map-workspace {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* 16px minimum on inputs prevents iOS Safari zoom on focus */
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 16px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  input,
+  select,
+  textarea {
+    font-size: 0.9375rem;
+  }
+}
+
+button,
+a,
+summary,
+select,
+input[type="checkbox"],
+input[type="radio"],
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"],
+[role="tab"],
+.scenario-btn,
+.status-chip,
+.segmented-btn,
+.sheet-handle-area,
+.dev-switcher button {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.site-header {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
+}
+
+.scroll-contain {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .floating-chrome,
+  .map-popover,
+  .toast-card {
+    background-color: var(--color-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-border: #64748b;
+    --color-ink-muted: #1e293b;
+  }
+  [data-theme="dark"] {
+    --color-border: #94a3b8;
+    --color-ink-muted: #e2e8f0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+  .btn:active,
+  .scenario-btn:active,
+  .segmented-btn:active {
+    transform: none !important;
+  }
+  .choreo-support,
+  .choreo-item {
+    animation: none !important;
+  }
+  .svg-route-active {
+    stroke-dashoffset: 0 !important;
+    transition: opacity 150ms ease !important;
+  }
+  .mobile-sheet,
+  .toast-card {
+    transition: opacity 180ms ease !important;
+    transform: none !important;
+  }
+}

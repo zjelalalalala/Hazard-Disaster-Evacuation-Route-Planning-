@@ -1,0 +1,575 @@
+/* ==========================================================================
+   Unslopped Admin Suite (Linear / Vercel Single-Sidebar Shell)
+   - Dedicated Graphite Sidebar (30% structure) + Stone Canvas (60%) + Cobalt (10%)
+   - Right-aligned quantity columns (Tip 17), zero repeated metadata
+   ========================================================================== */
+
+/* Hide top horizontal site-header inside Admin Shell so there is ONE navigation! */
+body.is-admin-workspace > .site-header {
+  display: none;
+}
+
+.admin-shell {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  min-height: 100svh;
+  background-color: var(--color-canvas);
+}
+
+.admin-sidebar {
+  background-color: var(--color-rail);
+  color: var(--color-rail-ink);
+  padding: var(--space-5) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.admin-brand {
+  padding: 0 var(--space-3) var(--space-4);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: var(--space-3);
+}
+
+.admin-brand-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-rail-ink);
+  display: block;
+}
+
+.admin-brand-sub {
+  font-size: var(--text-caption);
+  color: var(--color-rail-muted);
+  margin-top: 2px;
+  display: block;
+}
+
+.admin-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-xs);
+  color: var(--color-rail-muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.admin-nav-item.is-active {
+  background-color: var(--color-rail-surface);
+  color: var(--color-rail-ink);
+}
+
+.admin-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: var(--space-3);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin-footer-btn {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: var(--radius-xs);
+  border: none;
+  background: transparent;
+  color: var(--color-rail-muted);
+  font-family: inherit;
+  font-size: var(--text-small);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.count-pill {
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--color-rail-ink);
+  background-color: rgba(255, 255, 255, 0.12);
+  padding: 1px 7px;
+  border-radius: var(--radius-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-main {
+  padding: var(--space-8);
+  min-width: 0;
+  max-width: 1180px;
+}
+
+@media (max-width: 959px) {
+  .admin-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-sidebar {
+    padding: var(--space-3) var(--space-4);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .admin-brand {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding: 0;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .admin-nav-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .admin-nav-item {
+    white-space: nowrap;
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+  .admin-sidebar-footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: var(--space-2);
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .admin-footer-btn {
+    width: auto;
+    min-height: 32px;
+    padding: 4px 10px;
+  }
+  .admin-main {
+    padding: var(--space-4);
+  }
+}
+
+@media (max-width: 720px) {
+  .admin-search-wrap {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .table-scroll {
+    overflow-x: visible;
+  }
+  #admin-roads-table,
+  #admin-roads-tbody {
+    display: block;
+    width: 100%;
+  }
+  #admin-roads-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  #admin-roads-tbody tr[data-road-row] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--color-border);
+    align-items: baseline;
+    width: 100%;
+  }
+  #admin-roads-tbody tr[data-road-row]:last-child {
+    border-bottom: none;
+  }
+  #admin-roads-tbody tr[data-road-row] td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+  }
+  #admin-roads-tbody tr[data-road-row] .road-endpoints {
+    min-width: 0;
+  }
+  #admin-roads-tbody tr[data-road-row] td:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+  #admin-roads-tbody .status-toggle-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  #admin-roads-tbody .status-opt-btn {
+    text-align: center;
+  }
+}
+
+/* Inline Toolbar & Quiet Tabular Counts (Replaces 3 bloated neon stat boxes!) */
+.toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.scenario-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inline-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-small);
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-search-wrap {
+  width: 220px;
+}
+
+.inline-count-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+/* Clean Ruled Data Table (Right-aligned quantities per Tip 17) */
+.table-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.data-table th {
+  padding: 10px 16px;
+  background-color: var(--color-surface-panel);
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+
+.data-table tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table th.num-col,
+.data-table td.num-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.data-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 52px;
+}
+
+.road-endpoints {
+  font-weight: 500;
+  color: var(--color-ink);
+  min-width: 200px;
+  max-width: 440px;
+  overflow-wrap: anywhere;
+}
+
+/* 3-State Status Toggle (Nested radius: 8px outer - 2px padding = 6px inner) */
+.status-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background-color: var(--color-surface-panel);
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.status-opt-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-family: inherit;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 110ms var(--ease-out), background-color 130ms ease, color 130ms ease;
+}
+
+@media (pointer: coarse) {
+  .status-opt-btn {
+    min-height: 38px;
+  }
+}
+
+.status-opt-btn:active {
+  transform: scale(0.96);
+}
+
+.status-opt-btn.is-passable {
+  background-color: var(--color-passable-tint);
+  color: var(--color-passable);
+  border-color: var(--color-passable-border);
+}
+
+.status-opt-btn.is-blocked {
+  background-color: var(--color-blocked-tint);
+  color: var(--color-blocked);
+  border-color: var(--color-blocked-border);
+}
+
+.status-opt-btn.is-unknown {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+}
+
+/* Split Forms + Interactive SVG Canvas */
+.split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+@media (max-width: 959px) {
+  .split-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mini-svg-stage {
+  height: 360px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--map-canvas-bg);
+  overflow: hidden;
+  position: relative;
+}
+
+.admin-map-picker-stage {
+  height: 390px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background-color: var(--map-canvas-bg);
+  overflow: hidden;
+  position: relative;
+}
+
+.admin-map-picker-stage[hidden],
+.mini-svg-stage[hidden],
+#admin-centers-panel[hidden],
+#admin-network-panel[hidden],
+#admin-centers-table-section[hidden],
+#admin-network-table-section[hidden] {
+  display: none !important;
+}
+
+.ec-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 639px) {
+  .form-row-2,
+  .form-row-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ec-meta-divider {
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
+}
+
+.ec-provenance-line {
+  margin-top: 10px;
+  font-size: var(--text-caption);
+  color: var(--color-ink-subtle);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.ec-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.ec-form-actions #ec-delete-btn {
+  margin-inline-start: auto;
+}
+
+.center-submeta {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-caption);
+  color: var(--color-ink-subtle);
+  font-weight: 400;
+}
+
+.row-actions-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn--quiet-danger {
+  background-color: transparent;
+  color: var(--color-blocked);
+  border-color: var(--color-blocked-border);
+}
+
+/* Announcements Feed (Read Mode: 66ch prose) */
+.advisory-feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.advisory-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.advisory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-caption);
+  color: var(--color-ink-subtle);
+}
+
+.advisory-prose {
+  max-width: 66ch;
+  font-size: var(--text-body);
+  line-height: 1.6;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* Report Review Rows */
+.report-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.report-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (max-width: 699px) {
+  .report-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Tip 5: Reject (secondary) separated cleanly from destructive Approve & block */
+.report-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.auth-wrap {
+  min-height: calc(100svh - var(--header-height));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6) var(--space-4);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .admin-nav-item:hover:not(.is-active),
+  .admin-footer-btn:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: var(--color-rail-ink);
+  }
+  .status-opt-btn:hover:not(.is-passable):not(.is-blocked):not(.is-unknown) {
+    color: var(--color-ink);
+  }
+}

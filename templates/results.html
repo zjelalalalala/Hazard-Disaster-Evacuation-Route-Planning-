@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% set active_nav = 'planner' %}
+
+{% block title %}Route summary — Barangay Sta. Cruz{% endblock %}
+{% block page_id %}results{% endblock %}
+
+{% block content %}
+<main id="main-content" class="page-main page-main--narrow">
+  <div class="page-header">
+    <div class="page-header-copy">
+      <h1>Evacuation route summary</h1>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a class="btn btn--secondary" href="/">Back to map</a>
+      <button type="button" class="btn btn--primary" id="print-summary-btn">Print route sheet</button>
+    </div>
+  </div>
+
+  <div id="printable-results-box"></div>
+</main>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% set active_nav = 'admin' %}
+
+{% block title %}Publish advisories — Barangay Sta. Cruz Admin{% endblock %}
+{% block body_class %}is-admin-workspace{% endblock %}
+{% block page_id %}admin-announcements{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+  <aside class="admin-sidebar" aria-label="Admin navigation">
+    <div>
+      <div class="admin-brand">
+        <span class="admin-brand-name">Barangay Sta. Cruz</span>
+        <span class="admin-brand-sub">DRRMO road dispatch</span>
+      </div>
+      <nav class="admin-nav-list">
+        <a class="admin-nav-item" href="/admin">Road accessibility</a>
+        <a class="admin-nav-item" href="/admin/reports">
+          <span>Resident reports</span>
+          <span class="count-pill" id="admin-pending-reports-count" hidden>0</span>
+        </a>
+        <a class="admin-nav-item" href="/admin/locations">Locations and roads</a>
+        <a class="admin-nav-item is-active" href="/admin/announcements">Publish advisories</a>
+      </nav>
+    </div>
+
+    <div class="admin-sidebar-footer">
+      <a class="admin-footer-btn" href="/">Open route planner</a>
+      <button type="button" class="admin-footer-btn" data-admin-theme-toggle>Switch theme</button>
+      <button type="button" class="admin-footer-btn" id="admin-logout-btn">Sign out</button>
+    </div>
+  </aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="page-header">
+      <h1>Publish advisories</h1>
+    </div>
+
+    <div class="split-grid">
+      <section class="card" aria-labelledby="composer-heading">
+        <h2 id="composer-heading" style="margin-bottom:14px;">New advisory</h2>
+        <form id="admin-announcement-form" style="display:flex;flex-direction:column;gap:14px;" novalidate>
+          <div class="field-group">
+            <label class="field-label" for="ann-scenario-select">Scenario</label>
+            <select class="select-control" id="ann-scenario-select" required>
+              <option value="flooding">Flooding</option>
+              <option value="typhoon">Typhoon</option>
+              <option value="earthquake">Earthquake</option>
+              <option value="landslide">Landslide</option>
+              <option value="volcanic_eruption">Volcanic eruption</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="ann-title-input">Headline</label>
+            <input class="input-control" type="text" id="ann-title-input"
+                   placeholder="Cogeo Creek Bridge closed due to rising floodwater" required />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="ann-message-input">Advisory message</label>
+            <textarea class="textarea-control" id="ann-message-input"
+                      placeholder="List closed road segments, affected Sitios, and verified passable corridors" required></textarea>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--full">Publish advisory</button>
+        </form>
+      </section>
+
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <section>
+          <h2 style="margin-bottom:10px;">Preview</h2>
+          <article class="advisory-card" id="ann-live-preview"></article>
+        </section>
+
+        <section>
+          <h2 style="margin-bottom:10px;">Published bulletins</h2>
+          <div style="display:flex;flex-direction:column;gap:10px;" id="admin-published-announcements"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}

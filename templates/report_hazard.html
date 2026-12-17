@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% set active_nav = 'report' %}
+
+{% block title %}Report road hazard — Barangay Sta. Cruz{% endblock %}
+{% block page_id %}report-hazard{% endblock %}
+
+{% block content %}
+<main id="main-content" class="page-main">
+  <div class="page-header">
+    <div class="page-header-copy">
+      <h1>Report a blocked or hazardous road</h1>
+      <p>Reports stay pending until verified by Barangay Sta. Cruz personnel before changing public routes.</p>
+    </div>
+  </div>
+
+  <div class="split-grid">
+    <section class="card" aria-labelledby="report-form-title">
+      <h2 id="report-form-title" style="margin-bottom:16px;">Observation details</h2>
+
+      <form id="hazard-report-form" style="display:flex;flex-direction:column;gap:16px;" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="report-road-select">
+            <span>Road segment</span>
+            <span class="field-hint">Select or click on map</span>
+          </label>
+          <select class="select-control" id="report-road-select" name="road_id" required>
+            <option value="">Loading road segments…</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="report-scenario-select">Disaster scenario</label>
+          <select class="select-control" id="report-scenario-select" name="hazard_type" required>
+            <option value="flooding">Flooding</option>
+            <option value="typhoon">Typhoon</option>
+            <option value="earthquake">Earthquake</option>
+            <option value="landslide">Landslide</option>
+            <option value="volcanic_eruption">Volcanic eruption</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="report-observed-input">Time observed</label>
+          <input class="input-control" type="datetime-local" id="report-observed-input" name="observed_at" />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="report-description-input">What is blocking the road</label>
+          <textarea class="textarea-control" id="report-description-input" name="description"
+                    placeholder="Knee-deep floodwater across the creek bridge approach; tricycles cannot cross" required></textarea>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="report-submitter-input">
+            <span>Your name or Sitio</span>
+            <span class="field-hint">Optional</span>
+          </label>
+          <input class="input-control" type="text" id="report-submitter-input" name="submitted_by"
+                 placeholder="R. Mendoza, Sitio Upper Sta. Cruz" autocomplete="name" />
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--full">Send hazard report</button>
+      </form>
+
+      <div class="callout callout--passable" id="report-confirmation-box" style="margin-top:16px;" hidden></div>
+    </section>
+
+    <section class="card" aria-labelledby="picker-map-heading">
+      <h2 id="picker-map-heading" style="margin-bottom:12px;">Select road on network</h2>
+      <div class="mini-svg-stage">
+        <svg class="schematic-svg" id="report-picker-svg" viewBox="0 0 820 520" role="img" aria-label="Interactive road picker map"></svg>
+      </div>
+    </section>
+  </div>
+</main>
+{% endblock %}
