@@ -1,1 +1,98 @@
+{% extends "base.html" %}
+{% set active_nav = 'planner' %}
 
+{% block title %}Evacuation routes — Barangay Sta. Cruz, Antipolo{% endblock %}
+{% block body_class %}is-map-workspace{% endblock %}
+{% block page_id %}planner{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+{% endblock %}
+
+{% block content %}
+<main id="main-content" class="planner-workspace">
+  <aside class="planner-rail mobile-sheet" id="planner-sheet" aria-label="Evacuation route controls and results">
+    <div class="sheet-handle-area" id="sheet-handle" role="button" tabindex="0" aria-label="Drag or tap to resize route panel">
+      <span class="sheet-grabber" aria-hidden="true"></span>
+      <span class="sheet-snap-summary" id="sheet-snap-summary">Drag up to plan route</span>
+    </div>
+
+    <div class="planner-rail-scroll scroll-contain">
+      <h1>Evacuation routes</h1>
+
+      <div class="callout callout--advisory" id="active-scenario-advisory" hidden></div>
+
+      <form class="planner-form" id="route-planner-form" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="start-location-select">
+            <span>Starting location</span>
+            <span class="field-hint">Manual selection</span>
+          </label>
+          <select class="select-control" id="start-location-select" name="start_location_id" required>
+            <option value="">Loading locations…</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label" id="scenario-group-label">Disaster scenario</span>
+          <div class="scenario-grid" id="scenario-selector-grid" role="group" aria-labelledby="scenario-group-label"></div>
+        </div>
+
+        <button type="submit" class="btn btn--primary btn--full" id="find-route-btn">
+          <span id="find-route-btn-label">Find nearest center</span>
+        </button>
+      </form>
+
+      <div class="results-container" id="route-results-region" aria-live="polite"></div>
+    </div>
+  </aside>
+
+  <section class="map-stage" aria-label="Barangay Sta. Cruz road network">
+    <div class="map-toolbar-top">
+      <div class="floating-chrome map-network-summary" id="map-active-scenario-label"></div>
+
+      <div class="map-controls-right">
+        <div class="segmented floating-chrome" role="tablist" aria-label="Map view">
+          <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-map-view="svg">
+            Schematic
+          </button>
+          <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-map-view="leaflet">
+            Street map
+          </button>
+        </div>
+
+        <div class="floating-chrome zoom-stack" role="group" aria-label="Map zoom">
+          <button type="button" class="zoom-btn" id="map-zoom-in" aria-label="Zoom in">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </button>
+          <button type="button" class="zoom-btn" id="map-zoom-out" aria-label="Zoom out">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+          <button type="button" class="zoom-btn" id="map-zoom-reset" aria-label="Reset map view">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V4h5"/><path d="M21 9V4h-5"/><path d="M3 15v5h5"/><path d="M21 15v5h-5"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="map-canvas-layer" id="svg-map-layer">
+      <svg class="schematic-svg" id="schematic-svg" viewBox="0 0 820 520" role="img" aria-label="Schematic road network graph of Barangay Sta. Cruz"></svg>
+    </div>
+
+    <div class="map-canvas-layer" id="leaflet-map-layer" hidden></div>
+
+    <div class="map-popover" id="map-inspect-popover" role="dialog" aria-label="Road or location details" hidden></div>
+
+    <aside class="floating-chrome map-legend" aria-label="Map legend">
+      <span class="legend-item"><span class="legend-swatch legend-swatch--route"></span>Shortest route</span>
+      <span class="legend-item"><span class="legend-swatch legend-swatch--passable"></span>Passable</span>
+      <span class="legend-item"><span class="legend-swatch legend-swatch--blocked"></span>Blocked</span>
+      <span class="legend-item"><span class="legend-swatch legend-swatch--unknown"></span>Unverified</span>
+    </aside>
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+{% endblock %}

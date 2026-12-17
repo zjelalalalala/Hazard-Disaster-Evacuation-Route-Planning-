@@ -1,1 +1,19 @@
+{% extends "base.html" %}
+{% set active_nav = 'announcements' %}
 
+{% block title %}Disaster advisories — Barangay Sta. Cruz{% endblock %}
+{% block page_id %}announcements{% endblock %}
+
+{% block content %}
+<main id="main-content" class="page-main page-main--narrow">
+  <div class="page-header">
+    <div class="page-header-copy">
+      <h1>Official disaster advisories</h1>
+    </div>
+  </div>
+
+  <div class="toolbar-row" id="announcements-filter-bar" role="group" aria-label="Filter advisories by scenario"></div>
+
+  <section class="advisory-feed" id="announcements-feed" aria-live="polite"></section>
+</main>
+{% endblock %}

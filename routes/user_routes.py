@@ -1,21 +1,33 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, render_template, request
 from database.db import get_connection
+from services.route_service import (
+    VALID_SCENARIOS,
+    build_graph_payload,
+    calculate_evacuation_route,
+    fetch_locations_with_centers,
+)
 
 user_bp = Blueprint("user", __name__)
-
-VALID_SCENARIOS = [
-    "flooding",
-    "typhoon",
-    "earthquake",
-    "landslide",
-    "volcanic_eruption",
-]
 
 
 @user_bp.route("/", methods=["GET"])
 def home():
-    # Replace with render_template("index.html") once Frontend finishes templates
-    return jsonify({"message": "Route-planning page is running."})
+    return render_template("index.html")
+
+
+@user_bp.route("/results", methods=["GET"])
+def route_results():
+    return render_template("results.html")
+
+
+@user_bp.route("/report", methods=["GET"])
+def report_hazard_page():
+    return render_template("report_hazard.html")
+
+
+@user_bp.route("/announcements", methods=["GET"])
+def announcements_page():
+    return render_template("announcements.html")
 
 
 @user_bp.route("/api/scenarios", methods=["GET"])
@@ -26,8 +38,16 @@ def get_scenarios():
 @user_bp.route("/api/locations", methods=["GET"])
 def get_locations():
     with get_connection() as conn:
-        rows = conn.execute("SELECT * FROM locations").fetchall()
-    return jsonify({"locations": [dict(row) for row in rows]})
+        locations = fetch_locations_with_centers(conn)
+    return jsonify({"locations": locations})
+
+
+@user_bp.route("/api/evacuation-centers", methods=["GET"])
+def get_evacuation_centers():
+    with get_connection() as conn:
+        locations = fetch_locations_with_centers(conn)
+    centers = [loc for loc in locations if loc.get("type") == "center"]
+    return jsonify({"evacuation_centers": centers})
 
 
 @user_bp.route("/api/graph", methods=["GET"])
@@ -35,13 +55,7 @@ def get_graph():
     scenario = request.args.get("scenario", "flooding")
     if scenario not in VALID_SCENARIOS:
         return jsonify({"error": "Invalid disaster scenario."}), 400
-
-    # Placeholder for Phase 2; will pull roads + accessibility status in Phase 3
-    return jsonify({
-        "scenario": scenario,
-        "locations": [],
-        "roads": [],
-    })
+    return jsonify(build_graph_payload(scenario))
 
 
 @user_bp.route("/api/routes", methods=["POST"])
@@ -52,13 +66,12 @@ def calculate_route():
 
     if scenario not in VALID_SCENARIOS:
         return jsonify({"error": "Invalid disaster scenario."}), 400
+    if start_id is None:
+        return jsonify({"error": "start_location_id is required."}), 400
+    try:
+        start_id_int = int(start_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Invalid start_location_id."}), 400
 
-    # Dummy response until Graph & Dijkstra modules are connected in Phase 3
-    return jsonify({
-        "status": "stub",
-        "start_location_id": start_id,
-        "scenario": scenario,
-        "recommended_center": None,
-        "route": [],
-        "total_distance_m": 0,
-    })
+    result = calculate_evacuation_route(start_id_int, scenario)
+    return jsonify(result)

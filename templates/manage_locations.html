@@ -1,1 +1,354 @@
+{% extends "base.html" %}
+{% set active_nav = 'admin' %}
 
+{% block title %}Evacuation centers and roads — Barangay Sta. Cruz Admin{% endblock %}
+{% block body_class %}is-admin-workspace{% endblock %}
+{% block page_id %}admin-locations{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+  <aside class="admin-sidebar" aria-label="Admin navigation">
+    <div>
+      <div class="admin-brand">
+        <span class="admin-brand-name">Barangay Sta. Cruz</span>
+        <span class="admin-brand-sub">DRRMO road dispatch</span>
+      </div>
+      <nav class="admin-nav-list">
+        <a class="admin-nav-item" href="/admin">Road accessibility</a>
+        <a class="admin-nav-item" href="/admin/reports">
+          <span>Resident reports</span>
+          <span class="count-pill" id="admin-pending-reports-count" hidden>0</span>
+        </a>
+        <a class="admin-nav-item is-active" href="/admin/locations">Locations and roads</a>
+        <a class="admin-nav-item" href="/admin/announcements">Publish advisories</a>
+      </nav>
+    </div>
+
+    <div class="admin-sidebar-footer">
+      <a class="admin-footer-btn" href="/">Open route planner</a>
+      <button type="button" class="admin-footer-btn" data-admin-theme-toggle>Switch theme</button>
+      <button type="button" class="admin-footer-btn" id="admin-logout-btn">Sign out</button>
+    </div>
+  </aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="page-header">
+      <div class="page-header-copy">
+        <h1>Evacuation centers and roads</h1>
+        <p>Drop a pin on the barangay map to register a new evacuation building, connect it automatically to the nearest road vertex, or manage existing shelters.</p>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="Location manager mode">
+        <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-admin-loc-mode="centers">
+          Evacuation centers
+        </button>
+        <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-admin-loc-mode="network">
+          Landmarks and roads
+        </button>
+      </div>
+    </div>
+
+    <div class="split-grid">
+      <!-- Left Column: Forms -->
+      <div id="admin-centers-panel" style="display:flex;flex-direction:column;gap:20px;">
+        <section class="card" aria-labelledby="ec-form-heading">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:14px;">
+            <h2 id="ec-form-heading">Add evacuation center</h2>
+            <button type="button" class="btn btn--subtle btn--compact" id="ec-cancel-edit-btn" hidden>New center</button>
+          </div>
+
+          <form id="evac-center-form" class="ec-form-stack" novalidate>
+            <input type="hidden" id="ec-id-input" />
+
+            <div class="field-group">
+              <label class="field-label" for="ec-name-input">
+                <span>Building or site name</span>
+                <span class="field-hint">Required</span>
+              </label>
+              <input class="input-control" type="text" id="ec-name-input" placeholder="Sitio Sampaguita Covered Court" required />
+            </div>
+
+            <div class="field-group">
+              <div class="field-label">
+                <span>Pin location (longitude, latitude)</span>
+                <span class="field-hint">Click or drag pin on map</span>
+              </div>
+              <div class="form-row-2">
+                <div>
+                  <label class="sr-only" for="ec-lng-input">Longitude</label>
+                  <input class="input-control tabular" type="number" step="any" id="ec-lng-input" placeholder="121.163800" inputmode="decimal" required />
+                </div>
+                <div>
+                  <label class="sr-only" for="ec-lat-input">Latitude</label>
+                  <input class="input-control tabular" type="number" step="any" id="ec-lat-input" placeholder="14.621940" inputmode="decimal" required />
+                </div>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ec-address-input">
+                <span>Address, sitio, or purok</span>
+                <span class="field-hint">Optional</span>
+              </label>
+              <input class="input-control" type="text" id="ec-address-input" placeholder="Sitio Sampaguita, Purok 3" />
+            </div>
+
+            <div class="form-row-2">
+              <div class="field-group">
+                <label class="field-label" for="ec-facility-select">Facility type</label>
+                <select class="select-control" id="ec-facility-select">
+                  <option value="covered_court">Covered court</option>
+                  <option value="school_building">School building</option>
+                  <option value="multi_purpose_hall">Multi-purpose hall</option>
+                  <option value="barangay_facility">Barangay facility</option>
+                  <option value="chapel_center">Chapel or parish center</option>
+                  <option value="open_space">Open assembly space</option>
+                  <option value="other">Other facility</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="ec-status-select">Operational status</label>
+                <select class="select-control" id="ec-status-select">
+                  <option value="open">Open</option>
+                  <option value="standby">Standby</option>
+                  <option value="full">Full</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field-group">
+                <label class="field-label" for="ec-priority-select">Priority level</label>
+                <select class="select-control" id="ec-priority-select">
+                  <option value="1">1 — Primary</option>
+                  <option value="2">2 — Overflow</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="ec-cap-pax-input">
+                  <span>Capacity (pax)</span>
+                </label>
+                <input class="input-control tabular" type="number" min="0" step="1" id="ec-cap-pax-input" placeholder="250" inputmode="numeric" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="ec-cap-fam-input">
+                  <span>Families</span>
+                </label>
+                <input class="input-control tabular" type="number" min="0" step="1" id="ec-cap-fam-input" placeholder="50" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label" id="ec-hazards-label">
+                <span>Supported hazards</span>
+                <span class="field-hint">Multi-select</span>
+              </span>
+              <div class="scenario-grid" id="ec-hazards-group" role="group" aria-labelledby="ec-hazards-label"></div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label" id="ec-amenities-label">
+                <span>Basic amenities and accessibility</span>
+                <span class="field-hint">Quick toggles</span>
+              </span>
+              <div class="scenario-grid" id="ec-amenities-group" role="group" aria-labelledby="ec-amenities-label">
+                <button type="button" class="scenario-btn is-selected" data-ec-amenity="has_restrooms" aria-pressed="true">Restrooms</button>
+                <button type="button" class="scenario-btn is-selected" data-ec-amenity="has_water" aria-pressed="true">Water</button>
+                <button type="button" class="scenario-btn" data-ec-amenity="has_generator" aria-pressed="false">Generator</button>
+                <button type="button" class="scenario-btn" data-ec-amenity="has_medical_area" aria-pressed="false">Medical area</button>
+                <button type="button" class="scenario-btn is-selected" data-ec-amenity="wheelchair_accessible" aria-pressed="true">Wheelchair / ground floor</button>
+              </div>
+            </div>
+
+            <div class="ec-meta-divider">
+              <div class="field-group">
+                <label class="field-label" for="ec-snap-node-select">
+                  <span>Road network connection</span>
+                  <span class="field-hint tabular" id="ec-snap-distance-readout">Drop pin to compute</span>
+                </label>
+                <select class="select-control" id="ec-snap-node-select">
+                  <option value="">Automatic nearest road node</option>
+                </select>
+              </div>
+
+              <div class="callout callout--advisory" id="ec-snap-warning" hidden style="margin-top:8px;"></div>
+
+              <p class="ec-provenance-line" id="ec-audit-meta">
+                Source: <span class="mono-id">manual_pin_drop</span> · Goes live immediately (<span class="mono-id">manually_added_verified</span>)
+              </p>
+            </div>
+
+            <div class="ec-form-actions">
+              <button type="submit" class="btn btn--primary" id="ec-submit-btn">Save evacuation center</button>
+              <button type="button" class="btn btn--danger btn--compact" id="ec-delete-btn" hidden>Remove center</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- Secondary Mode: Landmarks (Start / Intersections) & Road Segments -->
+      <div id="admin-network-panel" style="display:flex;flex-direction:column;gap:20px;" hidden>
+        <section class="card" aria-labelledby="loc-form-heading">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:14px;">
+            <h2 id="loc-form-heading">Add landmark or intersection</h2>
+            <button type="button" class="btn btn--subtle btn--compact" id="loc-cancel-edit-btn" hidden>Cancel edit</button>
+          </div>
+
+          <form id="location-editor-form" style="display:flex;flex-direction:column;gap:14px;" novalidate>
+            <input type="hidden" id="loc-id-input" />
+            <div class="field-group">
+              <label class="field-label" for="loc-name-input">Location name</label>
+              <input class="input-control" type="text" id="loc-name-input" placeholder="Sitio Purok 4 Gate" required />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="loc-type-select">Role</label>
+              <select class="select-control" id="loc-type-select">
+                <option value="start">Starting location</option>
+                <option value="intersection">Intersection</option>
+                <option value="center">Evacuation center (basic)</option>
+              </select>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field-group">
+                <label class="field-label" for="loc-x-input">Schematic X</label>
+                <input class="input-control tabular" type="number" id="loc-x-input" value="410" inputmode="numeric" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="loc-y-input">Schematic Y</label>
+                <input class="input-control tabular" type="number" id="loc-y-input" value="260" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field-group">
+                <label class="field-label" for="loc-lat-input"><span>Latitude</span><span class="field-hint">Optional</span></label>
+                <input class="input-control tabular" type="number" step="any" id="loc-lat-input" placeholder="14.6164" inputmode="decimal" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="loc-lng-input"><span>Longitude</span><span class="field-hint">Optional</span></label>
+                <input class="input-control tabular" type="number" step="any" id="loc-lng-input" placeholder="121.1652" inputmode="decimal" />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn--primary btn--full">Save location</button>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="road-form-heading">
+          <h2 id="road-form-heading" style="margin-bottom:14px;">Add road connection</h2>
+          <form id="road-editor-form" style="display:flex;flex-direction:column;gap:14px;" novalidate>
+            <div class="field-group">
+              <label class="field-label" for="road-a-select">Endpoint A</label>
+              <select class="select-control" id="road-a-select"></select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="road-b-select">Endpoint B</label>
+              <select class="select-control" id="road-b-select"></select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="road-distance-input">Distance in meters</label>
+              <input class="input-control tabular" type="number" min="1" step="1" id="road-distance-input" placeholder="250" inputmode="decimal" required />
+            </div>
+            <button type="submit" class="btn btn--secondary btn--full">Add road segment</button>
+          </form>
+        </section>
+      </div>
+
+      <!-- Right Column: Interactive Map Pin-Drop Stage + Directory Tables -->
+      <div style="display:flex;flex-direction:column;gap:20px;min-width:0;">
+        <section class="card">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+            <div>
+              <h2 id="admin-map-picker-heading">Click street map to drop pin</h2>
+              <p style="font-size:var(--text-caption);color:var(--color-ink-muted);margin-top:2px;" id="admin-map-picker-sub">
+                Select an existing shelter marker to edit, or click any street/lot to place a new building.
+              </p>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Picker map layer">
+              <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-picker-layer="leaflet">
+                Street map
+              </button>
+              <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-picker-layer="svg">
+                Schematic
+              </button>
+            </div>
+          </div>
+
+          <div class="admin-map-picker-stage" id="admin-leaflet-picker-wrap">
+            <div id="admin-leaflet-picker" style="width:100%;height:100%;"></div>
+          </div>
+
+          <div class="mini-svg-stage" id="admin-svg-picker-wrap" hidden>
+            <svg class="schematic-svg" id="admin-coord-picker-svg" viewBox="0 0 820 520" role="img" aria-label="Coordinate picker graph"></svg>
+          </div>
+        </section>
+
+        <!-- Evacuation Centers Directory -->
+        <section id="admin-centers-table-section" aria-labelledby="centers-dir-heading">
+          <div class="toolbar-row" style="margin-bottom:10px;">
+            <div style="display:flex;align-items:baseline;gap:8px;">
+              <h2 id="centers-dir-heading">Registered evacuation centers</h2>
+              <span class="mono-id" id="centers-total-count">0</span>
+            </div>
+            <div class="admin-search-wrap">
+              <label class="sr-only" for="admin-center-search">Search evacuation centers</label>
+              <input class="input-control" type="search" id="admin-center-search" placeholder="Search shelters…" />
+            </div>
+          </div>
+
+          <div class="table-card">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Building / site</th>
+                    <th>Status</th>
+                    <th class="num-col">Priority</th>
+                    <th class="num-col">Capacity</th>
+                    <th class="num-col">Road snap</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="evac-centers-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Network Nodes Table (Landmarks & Intersections mode) -->
+        <section class="table-card" id="admin-network-table-section" hidden>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Role</th>
+                  <th class="num-col">Coords</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="locations-table-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+{% endblock %}

@@ -1,1 +1,75 @@
+{% extends "base.html" %}
+{% set active_nav = 'admin' %}
 
+{% block title %}Road accessibility — Barangay Sta. Cruz Admin{% endblock %}
+{% block body_class %}is-admin-workspace{% endblock %}
+{% block page_id %}admin-roads{% endblock %}
+
+{% block content %}
+<div class="admin-shell">
+  <aside class="admin-sidebar" aria-label="Admin navigation">
+    <div>
+      <div class="admin-brand">
+        <span class="admin-brand-name">Barangay Sta. Cruz</span>
+        <span class="admin-brand-sub">DRRMO road dispatch</span>
+      </div>
+      <nav class="admin-nav-list">
+        <a class="admin-nav-item is-active" href="/admin">Road accessibility</a>
+        <a class="admin-nav-item" href="/admin/reports">
+          <span>Resident reports</span>
+          <span class="count-pill" id="admin-pending-reports-count" hidden>0</span>
+        </a>
+        <a class="admin-nav-item" href="/admin/locations">Locations and roads</a>
+        <a class="admin-nav-item" href="/admin/announcements">Publish advisories</a>
+      </nav>
+    </div>
+
+    <div class="admin-sidebar-footer">
+      <a class="admin-footer-btn" href="/">Open route planner</a>
+      <button type="button" class="admin-footer-btn" data-admin-theme-toggle>Switch theme</button>
+      <button type="button" class="admin-footer-btn" id="admin-logout-btn">Sign out</button>
+    </div>
+  </aside>
+
+  <main id="main-content" class="admin-main">
+    <div class="page-header">
+      <h1>Road accessibility</h1>
+      <button type="button" class="btn btn--compact btn--hold" id="hold-reset-scenario-btn" title="Hold for 1.8 seconds to mark all roads unknown for this scenario">
+        <span>Hold to reset scenario</span>
+        <span class="hold-fill" aria-hidden="true">Keep holding…</span>
+      </button>
+    </div>
+
+    <div class="toolbar-row">
+      <div class="scenario-tabs" id="admin-scenario-tabs" role="group" aria-label="Select scenario"></div>
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+        <div class="inline-counts" aria-label="Scenario road counts">
+          <span><span class="inline-count-dot" style="background:var(--color-passable);"></span><strong id="stat-passable" style="font-weight:500;color:var(--color-ink);">0</strong> passable</span>
+          <span><span class="inline-count-dot" style="background:var(--color-blocked);"></span><strong id="stat-blocked" style="font-weight:500;color:var(--color-ink);">0</strong> blocked</span>
+          <span><span class="inline-count-dot" style="background:var(--color-unknown-stroke);"></span><strong id="stat-unknown" style="font-weight:500;color:var(--color-ink);">0</strong> unverified</span>
+        </div>
+        <div class="admin-search-wrap">
+          <label class="sr-only" for="admin-road-search">Search roads</label>
+          <input class="input-control" type="search" id="admin-road-search" placeholder="Search roads" aria-label="Search roads" style="min-height:34px;padding:6px 12px;" enterkeyhint="search" />
+        </div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-scroll">
+        <table class="data-table" id="admin-roads-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Road segment</th>
+              <th class="num-col">Distance</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="admin-roads-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}
