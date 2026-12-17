@@ -1,3 +1,4 @@
+
 import json
 import math
 from pathlib import Path
@@ -37,25 +38,21 @@ class Graph:
         return earth_radius * c
 
     @staticmethod
-    def coordinate_to_id(coordinate):
+    def coordinate_to_id(coordinate)
         lon, lat = coordinate
-
         return f"{lon:.7f},{lat:.7f}"
 
     def add_vertex(self, vertex, coordinate=None):
+        """Add a vertex to the adjacency list."""
+
         if vertex not in self.adjacency_list:
             self.adjacency_list[vertex] = []
 
         if coordinate is not None:
             self.coordinates[vertex] = coordinate
 
-    def add_edge(
-        self,
-        vertex_a,
-        vertex_b,
-        weight,
-        road_id=None
-    ):
+    def add_edge(self, vertex_a, vertex_b, weight, road_id=None):
+        """Add an undirected weighted edge."""
 
         if (
             not isinstance(weight, (int, float))
@@ -63,8 +60,7 @@ class Graph:
             or weight <= 0
         ):
             raise ValueError(
-                "Road distance must be a finite number "
-                "greater than zero."
+                "Road distance must be a finite number greater than zero."
             )
 
         if vertex_a == vertex_b:
@@ -85,13 +81,11 @@ class Graph:
             self.adjacency_list[vertex_b].append(edge_b)
 
     def get_neighbors(self, vertex):
-        """Return all neighboring vertices."""
+        """Return neighboring vertices and their edge information."""
 
         return self.adjacency_list.get(vertex, [])
 
     def get_vertices(self):
-        """Return all vertices."""
-
         return list(self.adjacency_list.keys())
 
     def get_vertex_count(self):
@@ -106,18 +100,38 @@ class Graph:
         ) // 2
 
     def get_road_properties(self, road_id):
-        """Return the original attributes of a road."""
-
         return self.road_properties.get(road_id, {})
 
     def find_nearest_vertex(self, coordinate):
+        """Find the nearest road vertex to a given coordinate."""
+
+        if not self.coordinates:
+            return None, None
+
+        try:
+            lon, lat = map(float, coordinate)
+        except (TypeError, ValueError):
+            raise ValueError("Invalid coordinate.")
+
+        if not (
+            math.isfinite(lon)
+            and math.isfinite(lat)
+            and -180 <= lon <= 180
+            and -90 <= lat <= 90
+        ):
+            raise ValueError("Coordinates are out of range.")
+
         best_vertex = None
-        best_distance = None
+        best_distance = float("inf")
 
         for vertex, vertex_coord in self.coordinates.items():
-            distance = self.calculate_distance(coordinate, vertex_coord)
 
-            if best_distance is None or distance < best_distance:
+            distance = self.calculate_distance(
+                (lon, lat),
+                vertex_coord
+            )
+
+            if distance < best_distance:
                 best_vertex = vertex
                 best_distance = distance
 
@@ -127,8 +141,6 @@ class Graph:
         return vertex in self.adjacency_list
 
     def has_edge(self, vertex_a, vertex_b):
-        """Check whether two vertices are connected."""
-
         return any(
             neighbor == vertex_b
             for neighbor, weight, road_id
@@ -136,6 +148,8 @@ class Graph:
         )
 
     def get_connected_components(self):
+        """Identify disconnected sections of the road network."""
+
         visited = set()
         components = []
 
@@ -163,6 +177,17 @@ class Graph:
 
         return components
 
+    def get_graph_summary(self):
+        """Return basic graph statistics."""
+
+        return {
+            "total_vertices": self.get_vertex_count(),
+            "total_edges": self.get_edge_count(),
+            "connected_components": len(
+                self.get_connected_components()
+            )
+        }
+
     def display(self):
         """Display the adjacency list."""
 
@@ -178,48 +203,77 @@ def build_graph_from_geojson(
 
     graph = Graph()
 
-    with open(file_path, "r", encoding="utf-8") as file:
-        data = json.load(file)
-
-    if data.get("type") != "FeatureCollection":
-        raise ValueError("Invalid GeoJSON FeatureCollection.")
-
     if travel_mode not in (None, "walking", "driving"):
         raise ValueError(
             "Travel mode must be walking, driving, or None."
         )
 
+    with open(file_path, "r", encoding="utf-8") as file:
+        data = json.load(file)
+
+    if not isinstance(data, dict) or data.get("type") != "FeatureCollection":
+        raise ValueError("Invalid GeoJSON FeatureCollection.")
+
     features = data.get("features", [])
+
+    if not isinstance(features, list):
+        raise ValueError("GeoJSON features must be a list.")
 
     for feature in features:
 
-        properties = feature.get("properties", {})
-        geometry = feature.get("geometry", {})
+        if not isinstance(feature, dict):
+            continue
+
+        properties = feature.get("properties") or {}
+        geometry = feature.get("geometry") or {}
+
+        if not isinstance(properties, dict):
+            continue
+
+        if not isinstance(geometry, dict):
+            continue
+
         if geometry.get("type") != "LineString":
             continue
 
         coordinates = geometry.get("coordinates", [])
 
-        if len(coordinates) < 2:
+        if not isinstance(coordinates, list) or len(coordinates) < 2:
             continue
 
-        # Exclude private roads by default.
-        if (
-            properties.get("access") == "private"
-            and not include_private
-        ):
+        # Check road access information.
+        tags = properties.get("tags", {})
+
+        if not isinstance(tags, dict):
+            tags = {}
+
+        access = properties.get("access", tags.get("access"))
+
+        # Exclude private and prohibited roads by default.
+        if access in ("private", "no") and not include_private:
             continue
 
-        # Optional transportation mode filtering.
+        # Filter according to travel mode.
         if travel_mode == "walking":
-            if not properties.get("walkable", False):
+            walkable = properties.get(
+                "walkable",
+                tags.get("foot") not in ("no", "private")
+            )
+
+            if not walkable:
                 continue
 
         elif travel_mode == "driving":
-            if not properties.get("drivable", False):
+            drivable = properties.get(
+                "drivable",
+                tags.get("motor_vehicle", tags.get("motorcar", "yes"))
+                not in ("no", "private")
+            )
+
+            if not drivable:
                 continue
 
-        # Preserve the original OSM road identifier.
+        # Preserve original road identifier.
         road_id = feature.get("id") or (
             f"{properties.get('osm_type', 'way')}/"
             f"{properties.get('osm_id', 'unknown')}"
@@ -227,9 +281,7 @@ def build_graph_from_geojson(
 
         graph.road_properties[road_id] = properties
 
-        # Convert coordinates into graph vertices.
-        # An invalid coordinate ends the current run, so its two
-        # neighbours are never joined by a road that does not exist.
+        # Separate valid coordinate sequences.
         runs = [[]]
 
         for coordinate in coordinates:
@@ -257,14 +309,13 @@ def build_graph_from_geojson(
             runs[-1].append((vertex_id, point))
 
         # Connect consecutive coordinates.
-        # Each connection becomes an undirected weighted edge.
         for points in runs:
+
             for i in range(len(points) - 1):
 
                 vertex_a, coord_a = points[i]
                 vertex_b, coord_b = points[i + 1]
 
-                # Two nearby points can round to the same vertex ID.
                 if vertex_a == vertex_b:
                     continue
 
@@ -285,6 +336,7 @@ def build_graph_from_geojson(
 
 
 if __name__ == "__main__":
+
     geojson_path = (
         Path(__file__).resolve().parent.parent
         / "data"
@@ -296,19 +348,22 @@ if __name__ == "__main__":
         include_private=False
     )
 
-    components = graph.get_connected_components()
+    summary = graph.get_graph_summary()
 
     print("===== STA. CRUZ ROAD GRAPH =====")
-    print("Total vertices:", graph.get_vertex_count())
-    print("Total edges:", graph.get_edge_count())
-    print("Connected components:", len(components))
+    print("Total vertices:", summary["total_vertices"])
+    print("Total edges:", summary["total_edges"])
+    print("Connected components:", summary["connected_components"])
 
     print("\nLargest connected components:")
 
-    for index, component in enumerate(
-        sorted(components, key=len, reverse=True)[:10],
-        start=1
-    ):
+    components = sorted(
+        graph.get_connected_components(),
+        key=len,
+        reverse=True
+    )
+
+    for index, component in enumerate(components[:10], start=1):
         print(f"Component {index}: {len(component)} vertices")
 
     print("\nSample adjacency list:")
