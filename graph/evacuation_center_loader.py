@@ -152,7 +152,7 @@ class EvacuationCenterLoader:
 
         return self.evacuation_centers
 
-    def connect_to_road_graph(self, graph, max_distance=100)
+    def connect_to_road_graph(self, graph, max_distance=100):
         if not self.evacuation_centers:
             self.extract_evacuation_centers()
 
