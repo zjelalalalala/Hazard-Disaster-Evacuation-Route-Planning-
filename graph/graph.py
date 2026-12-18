@@ -38,7 +38,7 @@ class Graph:
         return earth_radius * c
 
     @staticmethod
-    def coordinate_to_id(coordinate)
+    def coordinate_to_id(coordinate):
         lon, lat = coordinate
         return f"{lon:.7f},{lat:.7f}"
 

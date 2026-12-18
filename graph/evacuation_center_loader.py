@@ -180,7 +180,7 @@ class EvacuationCenterLoader:
             else:
                 center["road_node"] = nearest_node
                 center["distance_to_road_m"] = round(distance, 2)
-                center["connection_status"] = "needs_verification"
+                center["connection_status"] = "connected"
 
             connected_centers.append(center)
 
