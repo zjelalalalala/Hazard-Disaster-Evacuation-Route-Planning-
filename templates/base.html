@@ -12,6 +12,7 @@
     } catch {}
   </script>
   <title>{% block title %}Barangay Sta. Cruz evacuation routes{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/images/navigate-mark.svg" />
   {% block head_extra %}{% endblock %}
   <link rel="stylesheet" href="/static/css/style.css" />
   <style>[data-theme="dark"] .leaflet-tile { filter: url("#night-streets"); }</style>
@@ -44,22 +45,26 @@
       </a>
     {% endfor %}
   {% endmacro %}
+  {% macro brand_lockup() %}
+    <svg class="brand-mark" viewBox="0 0 48 44" fill="none" aria-hidden="true">
+      <rect x="10.2" y="4.0" width="5.2" height="11.2" rx="2.0" fill="currentColor"/>
+      <path d="M 4.4 31.4 C 9.4 20.0 14.6 7.0 24 7.0 C 33.4 7.0 38.6 20.0 43.6 31.4" stroke="currentColor" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path fill-rule="evenodd" clip-rule="evenodd" d="M 24 14.4 C 29.08 14.4 33.2 18.52 33.2 23.6 C 33.2 29.0 28.8 35.5 24.72 40.32 C 24.34 40.78 23.66 40.78 23.28 40.32 C 19.2 35.5 14.8 29.0 14.8 23.6 C 14.8 18.52 18.92 14.4 24 14.4 Z M 24 19.0 A 4.6 4.6 0 1 0 24 28.2 A 4.6 4.6 0 1 0 24 19.0 Z" fill="currentColor"/>
+    </svg>
+    <span class="brand-wordmark">NaviGate</span>
+  {% endmacro %}
   <header class="site-header">
     <button type="button" class="header-icon-btn mobile-nav-toggle" id="mobile-nav-toggle" aria-haspopup="dialog" aria-controls="nav-drawer" aria-label="Open navigation menu">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
-    <a class="brand-group" href="/">
-      <img class="brand-logo" src="/static/images/navigate-logo.png" alt="NaviGate" width="824" height="301" />
-    </a>
+    <a class="brand-group" href="/" aria-label="NaviGate home">{{ brand_lockup() }}</a>
     <nav class="site-nav" aria-label="Primary navigation">{{ navigation() }}</nav>
     {% if active_nav != 'planner' or request.path != '/' %}<span class="header-tag" id="sample-data-strip" hidden>Sample network</span>{% endif %}
     <button type="button" class="header-icon-btn" id="theme-toggle-btn" aria-label="Switch color theme"></button>
   </header>
   <dialog id="nav-drawer" class="app-dialog" aria-label="Navigation">
     <div class="dialog-heading">
-      <a class="drawer-brand" href="/">
-        <img class="brand-logo" src="/static/images/navigate-logo.png" alt="NaviGate" width="824" height="301" />
-      </a>
+      <a class="drawer-brand" href="/" aria-label="NaviGate home">{{ brand_lockup() }}</a>
       <button type="button" class="header-icon-btn" data-close aria-label="Close navigation"></button>
     </div>
     <nav aria-label="Mobile navigation">{{ navigation() }}</nav>
