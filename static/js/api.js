@@ -2,11 +2,12 @@
    Flask Backend API Client + Seamless Fallback & Haversine Snap Helpers
    - Calls live Flask endpoints (/api/scenarios, /api/locations, /api/graph,
      /api/routes, /admin/login, /api/admin/evacuation-centers, /api/admin/*).
-   - Uses live SQLite locations, centers, roads, and priority routing directly
-     (straight-line road segments between endpoints; no polylines or CSRF).
+   - Merges frontend-only street geometry (DEMO_ROADS.path_coords) for visual
+     road alignment on Leaflet while syncing live SQLite locations, centers,
+     roads, and priority routing (no CSRF; backend stays polyline-free).
    ========================================================================== */
 
-import { getDatasetByMode, runClientDijkstra } from "./fixtures.js";
+import { DEMO_ROADS, getDatasetByMode, runClientDijkstra } from "./fixtures.js";
 
 const STORAGE_KEY = "brgy_stacruz_evac_store_v5";
 const ALL_SCENARIOS = ["flooding", "typhoon", "earthquake", "landslide", "volcanic_eruption"];
@@ -194,11 +195,11 @@ export const api = {
       if (graphRes.ok && Array.isArray(graphRes.data?.locations) && graphRes.data.locations.length > 0) {
         const local = loadLocalStore();
         const mergedLocations = mergeLocationsWithDisplayCoords(graphRes.data.locations, local.locations);
-        const roads = (graphRes.data.roads || []).map(({ path_coords, ...r }) => r);
+        const mergedRoads = mergeRoadsWithStreetGeometry(graphRes.data.roads, DEMO_ROADS);
         return {
           ...graphRes.data,
           locations: mergedLocations,
-          roads,
+          roads: mergedRoads,
           usingFallbackData: false
         };
       }
@@ -213,7 +214,7 @@ export const api = {
         local.locations = mergeLocationsWithDisplayCoords(locRes.data.locations, local.locations);
       }
       if (roadRes.ok && Array.isArray(roadRes.data?.roads) && roadRes.data.roads.length > 0) {
-        local.roads = roadRes.data.roads.map(({ path_coords, ...r }) => r);
+        local.roads = mergeRoadsWithStreetGeometry(roadRes.data.roads, DEMO_ROADS);
       }
       return buildLocalGraphResponse(local, scenario, true);
     } catch (_) {
@@ -701,7 +702,7 @@ function removeLocationFromLocalStore(id) {
 
 function buildLocalGraphResponse(store, scenario, usingFallbackData) {
   const statusMap = store.accessibility?.[scenario] || {};
-  const roads = store.roads.map(({ path_coords, ...r }) => ({
+  const roads = store.roads.map((r) => ({
     ...r,
     status: statusMap[r.road_id] || "unknown",
     verified_on: "2026-11-27"
@@ -726,6 +727,26 @@ function mergeLocationsWithDisplayCoords(dbLocations, seedLocations) {
       y: loc.y ?? match?.y ?? 120 + Math.floor(idx / 5) * 140,
       latitude: loc.latitude ?? match?.latitude ?? null,
       longitude: loc.longitude ?? match?.longitude ?? null
+    };
+  });
+}
+
+function mergeRoadsWithStreetGeometry(dbRoads, seedRoads) {
+  const seedById = new Map((seedRoads || []).map((r) => [Number(r.road_id), r]));
+  const seedByPair = new Map(
+    (seedRoads || []).map((r) => {
+      const lo = Math.min(Number(r.location_a), Number(r.location_b));
+      const hi = Math.max(Number(r.location_a), Number(r.location_b));
+      return [`${lo}:${hi}`, r];
+    })
+  );
+  return dbRoads.map((r) => {
+    const lo = Math.min(Number(r.location_a), Number(r.location_b));
+    const hi = Math.max(Number(r.location_a), Number(r.location_b));
+    const match = seedById.get(Number(r.road_id)) || seedByPair.get(`${lo}:${hi}`);
+    return {
+      ...r,
+      path_coords: r.path_coords || match?.path_coords || null
     };
   });
 }
