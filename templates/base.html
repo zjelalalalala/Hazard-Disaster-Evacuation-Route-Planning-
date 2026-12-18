@@ -48,14 +48,18 @@
     <button type="button" class="header-icon-btn mobile-nav-toggle" id="mobile-nav-toggle" aria-haspopup="dialog" aria-controls="nav-drawer" aria-label="Open navigation menu">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
-    <a class="brand-group" href="/">Barangay Sta. Cruz</a>
+    <a class="brand-group" href="/">
+      <img class="brand-logo" src="/static/images/navigate-logo.png" alt="NaviGate" width="824" height="301" />
+    </a>
     <nav class="site-nav" aria-label="Primary navigation">{{ navigation() }}</nav>
     {% if active_nav != 'planner' or request.path != '/' %}<span class="header-tag" id="sample-data-strip" hidden>Sample network</span>{% endif %}
     <button type="button" class="header-icon-btn" id="theme-toggle-btn" aria-label="Switch color theme"></button>
   </header>
   <dialog id="nav-drawer" class="app-dialog" aria-label="Navigation">
     <div class="dialog-heading">
-      <div><strong>Barangay Sta. Cruz</strong><p>Antipolo City, Rizal</p></div>
+      <a class="drawer-brand" href="/">
+        <img class="brand-logo" src="/static/images/navigate-logo.png" alt="NaviGate" width="824" height="301" />
+      </a>
       <button type="button" class="header-icon-btn" data-close aria-label="Close navigation"></button>
     </div>
     <nav aria-label="Mobile navigation">{{ navigation() }}</nav>
