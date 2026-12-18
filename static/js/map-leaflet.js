@@ -443,6 +443,7 @@ export function createLeafletMap(containerEl, options = {}) {
     },
     zoomIn: () => map && map.zoomIn(),
     zoomOut: () => map && map.zoomOut(),
+    focusRoute: () => frameView(),
     resetView: () => {
       if (!map) return;
       if (networkBounds) frameView(true);

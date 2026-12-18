@@ -2539,7 +2539,7 @@ export function getDatasetByMode(mode = "demo") {
   }
 
   return {
-    mode: "demo",
+    mode: mode === "sample" ? "sample" : "demo",
     locations: structuredClone(DEMO_LOCATIONS),
     roads: structuredClone(DEMO_ROADS),
     accessibility: structuredClone(DEMO_ACCESSIBILITY),

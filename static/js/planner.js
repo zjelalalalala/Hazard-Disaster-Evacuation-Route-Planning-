@@ -1,9 +1,4 @@
-/* ==========================================================================
-   Public Route Planner & Printable Results Controller (index.html / results.html)
-   - Transit station spine signature (○──●──■) with right-aligned meter posts
-   - Priority 1 -> Priority 2 overflow fallback & shelter attribute disclosure
-   - Zero nested tinted boxes, zero repeated scenario words, sentence case
-   ========================================================================== */
+/* Public route planner and printable directions */
 
 import { api, getActiveDataMode } from "./api.js";
 import { createStore, INITIAL_PLANNER_STATE } from "./state.js";
@@ -40,7 +35,7 @@ function formatCenterCapacityMeta(center) {
     parts.push(formatFacilityType(center.facility_type));
   }
   if (center.capacity_pax != null) {
-    parts.push(`est. ${new Intl.NumberFormat("en-PH").format(Number(center.capacity_pax))} pax`);
+    parts.push(`estimated capacity of ${new Intl.NumberFormat("en-PH").format(Number(center.capacity_pax))} people`);
   }
   if (center.operational_status === "standby") {
     parts.push("standby");
@@ -131,9 +126,19 @@ export async function initPlannerPage() {
     store.get().mapMode === "svg" ? svgMap?.resetView() : leafletMap?.resetView();
   });
 
+  resultsEl.addEventListener("click", (event) => {
+    if (!event.target.closest("#show-route-map")) return;
+    if (sheetEl.dataset.snap !== "desktop") {
+      sheetCtrl.snapTo("collapsed");
+      sheetHandleEl.focus({ preventScroll: true });
+    }
+    if (store.get().mapMode === "svg") svgMap?.resetView();
+    else if (sheetEl.dataset.snap === "desktop") leafletMap?.focusRoute();
+  });
+
   const params = new URLSearchParams(window.location.search);
   const initialScenario = params.get("scenario");
-  const initialStart = params.get("start");
+  const initialStart = params.get("start") ?? (getActiveDataMode() === "sample" ? "5" : null);
   setMapView(params.get("map") === "svg" ? "svg" : "leaflet");
 
   const scenarios = await api.getScenarios();
@@ -208,14 +213,14 @@ export async function initPlannerPage() {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!store.get().selectedStartId) return startSelect.click();
-    refreshRoute({ expandMobileSheet: true });
+    refreshRoute({ showResult: true });
   });
 
-  await refreshRoute();
+  await refreshRoute({ showResult: Boolean(defaultStart) });
 
   function revealResult() {
     const scroll = sheetEl.querySelector(".planner-rail-scroll");
-    sheetCtrl.snapTo("expanded");
+    sheetCtrl.snapTo("mid");
     resultsEl.focus({ preventScroll: true });
     scroll.scrollTo({
       top: scroll.scrollTop + resultsEl.getBoundingClientRect().top - scroll.getBoundingClientRect().top,
@@ -304,10 +309,11 @@ export async function initPlannerPage() {
     }
 
     const st = store.get();
+    if (st.routeState.kind === "routed") advisoryStrip.hidden = true;
     renderResultsRegion(resultsEl, st, handleSelectPreview);
     updateMobileSheetSummary(sheetSummaryEl, st);
     syncMaps(st, svgMap, leafletMap);
-    if (opts.expandMobileSheet) {
+    if (opts.showResult) {
       revealResult();
     }
   }
@@ -463,128 +469,98 @@ function renderResultsRegion(container, state, onSelectPreview) {
   }
 
   const { recommended_center: rec, alternatives = [], fallback_used: fallbackUsed } = routeState.result;
-  const activePreview = routeState.activePreview || rec;
-  const fullCenter = { ...locMap.get(Number(activePreview.location_id)), ...activePreview };
-  const isViewingAlt = Number(activePreview.location_id) !== Number(rec.location_id);
-  const stepCount = activePreview.steps?.length || Math.max(0, (activePreview.path_location_ids?.length || 1) - 1);
-  const isOverflowChoice =
-    (!isViewingAlt && fallbackUsed) ||
-    Number(fullCenter.priority_level || 1) === 2 ||
-    fullCenter.operational_status === "standby";
-
-  const capMeta = formatCenterCapacityMeta(fullCenter);
-  const amenitiesLine = formatCenterAmenitiesLine(fullCenter);
-
-  const stepsItems = buildStepSequenceMarkup(activePreview, locMap);
-  const shareHref = `/results?start=${encodeURIComponent(selectedStartId)}&scenario=${encodeURIComponent(selectedScenario)}${
-    state.dataMode !== "demo" ? `&data=${encodeURIComponent(state.dataMode)}` : ""
-  }`;
-
-  const roleLabel = isViewingAlt
-    ? "Alternative route preview"
-    : fallbackUsed
-    ? "Secondary overflow center (no primary center reachable)"
-    : "Nearest primary center";
+  const active = routeState.activePreview || rec;
+  const center = { ...locMap.get(Number(active.location_id)), ...active };
+  const isAlternative = Number(active.location_id) !== Number(rec.location_id);
+  const steps = active.steps || [];
+  const advisory = state.announcements.find(a => a.scenario === selectedScenario);
+  const facilities = [formatCenterCapacityMeta(center), formatCenterAmenitiesLine(center)].filter(Boolean);
+  const params = new URLSearchParams({ start: selectedStartId, scenario: selectedScenario, center: active.location_id });
+  if (state.dataMode !== "demo") params.set("data", state.dataMode);
 
   container.innerHTML = `
     <section class="route-summary-block choreo-support" aria-labelledby="rec-heading">
-      <div class="recommended-head">
-        <div class="recommended-title-wrap">
-          <h2 id="rec-heading">${escapeHtml(activePreview.name)}</h2>
-          <p style="margin-top:3px;font-size:var(--text-caption);color:${isOverflowChoice && !isViewingAlt ? "var(--color-unknown)" : "var(--color-ink-muted)"};">
-            ${escapeHtml(roleLabel)}${rec.tie_break_applied && !isViewingAlt ? ` (tie-break ID #${rec.location_id})` : ""}, ${stepCount} passable segment${stepCount === 1 ? "" : "s"}
-          </p>
-          ${
-            capMeta || amenitiesLine
-              ? `<p style="margin-top:3px;font-size:var(--text-caption);color:var(--color-ink-subtle);">
-                   ${escapeHtml([capMeta, amenitiesLine].filter(Boolean).join(" — "))}
-                 </p>`
-              : ""
-          }
+      ${routeHeading(center, locMap.get(Number(selectedStartId))?.name, isAlternative, fallbackUsed)}
+      ${steps.length ? `
+        <div class="route-current" aria-live="polite" aria-atomic="true">
+          ${steps.map((step, index) => `
+            <div class="route-instruction" aria-hidden="${index !== 0}">
+              <p>Step ${index + 1} of ${steps.length}</p>
+              <h3>Go ${formatDistance(step.distance_m)} <span>to ${escapeHtml(stepDestination(step, locMap))}</span></h3>
+            </div>
+          `).join("")}
         </div>
-        <div class="recommended-distance">
-          <span class="distance-value">${escapeHtml(formatDistance(activePreview.total_distance_m))}</span>
-          <span class="distance-unit-label">Shortest path</span>
+      ` : '<p>Step-by-step directions are unavailable.</p>'}
+      ${steps.length > 1 ? `
+        <div class="route-controls">
+          <button type="button" class="btn btn--secondary" id="step-prev" disabled>Previous</button>
+          <button type="button" class="btn btn--primary" id="step-next">Next step →</button>
         </div>
-      </div>
-
-      ${
-        isViewingAlt
-          ? `<div>
-               <button type="button" class="btn btn--subtle btn--compact" id="restore-primary-route-btn">
-                 Return to ${escapeHtml(rec.name)}
-               </button>
-             </div>`
-          : ""
-      }
-
-      <ol class="route-steps" aria-label="Evacuation route steps">
-        ${stepsItems}
-      </ol>
-
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <a href="${shareHref}" class="btn btn--secondary btn--compact">Print route sheet</a>
-        <a href="/report?scenario=${encodeURIComponent(selectedScenario)}" class="btn btn--subtle btn--compact">Report road hazard</a>
-      </div>
-
-      <p class="safety-disclaimer">
-        Only roads marked passable are included. Follow on-site Barangay Sta. Cruz DRRMO guidance.
-      </p>
+      ` : ""}
+      ${isAlternative ? `
+        <button type="button" class="btn btn--subtle" id="restore-primary-route-btn">
+          Return to ${escapeHtml(rec.name)}
+        </button>
+      ` : ""}
     </section>
-
-    ${
-      alternatives.length > 0
-        ? `
-      <section style="border-top:1px solid var(--color-border);padding-top:12px;" aria-labelledby="alt-centers-heading">
-        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
-          <h3 id="alt-centers-heading">Other reachable centers</h3>
-          <span class="tabular" style="font-size:var(--text-caption);color:var(--color-ink-subtle);">${alternatives.length}</span>
-        </div>
+    ${steps.length > 1 ? `
+      <details class="route-details">
+        <summary>All ${steps.length} steps</summary>
+        ${routeStepList(steps, locMap)}
+      </details>
+    ` : ""}
+    ${facilities.length ? `
+      <details class="route-details">
+        <summary>Center facilities</summary>
+        ${facilities.map(line => `<p>${escapeHtml(line)}</p>`).join("")}
+      </details>
+    ` : ""}
+    ${alternatives.length ? `
+      <details class="route-details">
+        <summary>Other evacuation centers (${alternatives.length})</summary>
         <div class="alt-list" id="alt-centers-list">
-          ${alternatives
-            .map((alt, idx) => {
-              const previewed = Number(activePreview.location_id) === Number(alt.location_id);
-              const hiddenExtra = idx >= 3 && !previewed;
-              const isSecondary = Number(alt.priority_level || 1) === 2 || alt.operational_status === "standby";
-              return `
-                <button type="button" class="alt-row choreo-item ${previewed ? "is-previewed" : ""}"
-                        data-alt-id="${alt.location_id}" ${hiddenExtra ? 'data-extra-alt="true" hidden' : ""}>
-                  <span class="alt-row-info">
-                    <span class="mono-id" style="margin-right:6px;">#${idx + 2}</span>
-                    <span class="alt-row-title">${escapeHtml(alt.name)}</span>
-                    ${isSecondary ? `<span style="margin-left:6px;font-size:var(--text-caption);color:var(--color-ink-subtle);">Overflow</span>` : ""}
-                  </span>
-                  <span class="tabular" style="font-weight:500;white-space:nowrap;flex-shrink:0;">
-                    ${escapeHtml(formatDistance(alt.total_distance_m))}
-                  </span>
-                </button>
-              `;
-            })
-            .join("")}
+          ${alternatives.map(alt => `
+            <button type="button" class="alt-row" data-alt-id="${Number(alt.location_id)}"
+                    aria-pressed="${Number(active.location_id) === Number(alt.location_id)}">
+              <span class="alt-row-info">${escapeHtml(alt.name)}${centerStatus(alt)}</span>
+              <span class="tabular">${formatDistance(alt.total_distance_m)}</span>
+            </button>
+          `).join("")}
         </div>
-        ${
-          alternatives.length > 3
-            ? `<button type="button" class="btn btn--subtle btn--compact btn--full" id="show-more-alts-btn" style="margin-top:6px;">
-                 Show ${alternatives.length - 3} more reachable center${alternatives.length - 3 === 1 ? "" : "s"}
-               </button>`
-            : ""
-        }
-      </section>`
-        : ""
-    }
+      </details>
+    ` : ""}
+    ${advisory ? `
+      <details class="route-details">
+        <summary>${escapeHtml(selectedScenario === "flooding" ? "Flood" : formatScenario(selectedScenario))} advisory</summary>
+        <p><strong>${escapeHtml(advisory.title)}</strong></p>
+        <p>${escapeHtml(advisory.message)}</p>
+        <a href="/announcements?scenario=${encodeURIComponent(selectedScenario)}">View advisories</a>
+      </details>
+    ` : ""}
+    <section class="route-tools" aria-label="Route actions">
+      <button type="button" class="btn btn--secondary" id="show-route-map">Show route on map</button>
+      <a class="btn btn--subtle" href="/results?${escapeHtml(params.toString())}">Print directions</a>
+      <a class="btn btn--subtle" href="/report?scenario=${encodeURIComponent(selectedScenario)}">Report road hazard</a>
+      <p class="safety-disclaimer">Only roads marked passable are included. Follow on-site Barangay Sta. Cruz DRRMO guidance.</p>
+    </section>
   `;
 
-  document.getElementById("show-more-alts-btn")?.addEventListener("click", (e) => {
-    container.querySelectorAll('[data-extra-alt="true"]').forEach((el) => {
-      el.hidden = false;
-    });
-    e.currentTarget.remove();
-  });
+  const instructions = container.querySelectorAll(".route-instruction");
+  const previous = container.querySelector("#step-prev");
+  const next = container.querySelector("#step-next");
+  let current = 0;
+  function showStep(index) {
+    instructions[current].setAttribute("aria-hidden", "true");
+    current = index;
+    instructions[current].setAttribute("aria-hidden", "false");
+    if (current === 0 && document.activeElement === previous) next.focus({ preventScroll: true });
+    previous.disabled = current === 0;
+    next.textContent = current === steps.length - 1 ? "Start over" : "Next step →";
+  }
+  previous?.addEventListener("click", () => showStep(current - 1));
+  next?.addEventListener("click", () => showStep((current + 1) % steps.length));
 
-  document.getElementById("restore-primary-route-btn")?.addEventListener("click", () => {
-    onSelectPreview(rec);
-  });
-
+  container.querySelector("#restore-primary-route-btn")?.addEventListener("click", () => onSelectPreview(rec));
   container.querySelectorAll("[data-alt-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const chosen = alternatives.find((a) => Number(a.location_id) === Number(btn.dataset.altId));
@@ -593,38 +569,36 @@ function renderResultsRegion(container, state, onSelectPreview) {
   });
 }
 
-function buildStepSequenceMarkup(candidate, locMap) {
-  const pathIds = candidate.path_location_ids || [];
-  const steps = candidate.steps || [];
-  if (pathIds.length === 0) return "";
+function readablePlace(name) {
+  return name.replace(/\bHwy\b/g, "Highway").replace(/\bRd\b/g, "Road").replace(/\bJct\b/g, "junction");
+}
 
-  let cumulative = 0;
-  return pathIds
-    .map((nodeId, idx) => {
-      const loc = locMap.get(Number(nodeId));
-      const name = loc?.name || `Location #${nodeId}`;
-      const isFirst = idx === 0;
-      const isLast = idx === pathIds.length - 1;
-      const incomingStep = idx > 0 ? steps[idx - 1] : null;
-      if (incomingStep) cumulative += Number(incomingStep.distance_m || 0);
+function stepDestination(step, locMap) {
+  return readablePlace(step.to_name || locMap.get(Number(step.to_id))?.name || `Location #${step.to_id}`);
+}
 
-      const mod = isFirst ? "route-step--start" : isLast ? "route-step--final" : "";
-      return `
-        <li class="route-step ${mod}">
-          <span class="route-step-tick" aria-hidden="true"></span>
-          <div class="route-step-body">
-            <div class="route-step-name">${escapeHtml(name)}</div>
-            <div class="route-step-meta">
-              ${isFirst ? "Start" : isLast ? "Evacuation center" : `+${formatDistance(incomingStep?.distance_m || 0)} segment`}
-            </div>
-          </div>
-          <span class="tabular" style="font-size:var(--text-caption);color:var(--color-ink-muted);white-space:nowrap;">
-            ${formatDistance(cumulative)}
-          </span>
-        </li>
-      `;
-    })
-    .join("");
+function routeStepList(steps, locMap) {
+  return `<ol class="route-directions">${steps.map(step => `
+    <li><strong>${formatDistance(step.distance_m)}</strong> to ${escapeHtml(stepDestination(step, locMap))}</li>
+  `).join("")}</ol>`;
+}
+
+function centerStatus(center) {
+  if (center.operational_status === "standby") return " (Standby)";
+  return Number(center.priority_level) === 2 ? " (Overflow)" : "";
+}
+
+function routeHeading(center, start, isAlternative, fallbackUsed) {
+  const label = isAlternative ? "Alternative evacuation center" : "Evacuation center";
+  return `
+    <header class="route-heading">
+      <p>${getActiveDataMode() === "sample" ? "Sample · " : ""}${label}${centerStatus(center)}</p>
+      <h2 id="rec-heading">${escapeHtml(center.name)}</h2>
+      <strong class="tabular">${formatDistance(center.total_distance_m)} total</strong>
+      ${fallbackUsed && !isAlternative ? "<p>No primary center is reachable.</p>" : ""}
+    </header>
+    <p class="route-start"><strong>Start</strong> · ${escapeHtml(readablePlace(start || center.steps?.[0]?.from_name || "Selected location"))}</p>
+  `;
 }
 
 function openEdgePopover(popoverEl, road, a, b, scenario, anchorEl) {
@@ -781,46 +755,33 @@ export async function initPrintableResultsPage() {
   const sampleStrip = document.getElementById("sample-data-strip");
   if (sampleStrip) sampleStrip.hidden = !hasSample;
 
-  const rec = res.recommended_center;
-  const fullRec = { ...locMap.get(Number(rec.location_id)), ...rec };
-  const capMeta = formatCenterCapacityMeta(fullRec);
+  const requested = params.get("center");
+  const choices = [res.recommended_center, ...(res.alternatives || [])];
+  const selected = requested ? choices.find(c => String(c.location_id) === requested) : res.recommended_center;
+  if (!selected) {
+    container.innerHTML = '<p class="callout callout--blocked" role="alert">This center is no longer listed for this route. Return to the map to choose another center.</p>';
+    return;
+  }
+  const center = { ...locMap.get(Number(selected.location_id)), ...selected };
+  const others = choices.filter(c => c !== selected);
   container.innerHTML = `
-    <div class="card">
-      <div class="recommended-head">
-        <div>
-          <h2>${escapeHtml(rec.name)}</h2>
-          <p style="margin-top:4px;font-size:var(--text-caption);color:var(--color-ink-subtle);">
-            From ${escapeHtml(startLoc?.name || `#${startId}`)} (${escapeHtml(formatScenario(scenario))} scenario)${capMeta ? ` · ${escapeHtml(capMeta)}` : ""}
-          </p>
-        </div>
-        <div class="recommended-distance">
-          <span class="distance-value">${escapeHtml(formatDistance(rec.total_distance_m))}</span>
-          <span class="distance-unit-label">Shortest path</span>
-        </div>
-      </div>
-      <ol class="route-steps" style="margin-top:20px;">
-        ${buildStepSequenceMarkup(rec, locMap)}
-      </ol>
-      ${
-        res.alternatives?.length
-          ? `<div style="margin-top:24px;padding-top:16px;border-top:1px solid var(--color-border);">
-               <h3>Other reachable centers</h3>
-               <div class="alt-list">
-                 ${res.alternatives
-                   .map(
-                     (a, i) => `
-                   <div class="alt-row" style="cursor:default;">
-                     <span><span class="mono-id" style="margin-right:6px;">#${i + 2}</span>${escapeHtml(a.name)}${Number(a.priority_level || 1) === 2 ? " (Overflow)" : ""}</span>
-                     <span class="tabular" style="font-weight:500;">${escapeHtml(formatDistance(a.total_distance_m))}</span>
-                   </div>`
-                   )
-                   .join("")}
-               </div>
-             </div>`
-          : ""
-      }
+    <div class="card route-print">
+      ${routeHeading(center, startLoc?.name, selected !== res.recommended_center, res.fallback_used)}
+      <p>${escapeHtml(formatScenario(scenario))} · ${escapeHtml(formatCenterCapacityMeta(center))}</p>
+      ${routeStepList(center.steps || [], locMap)}
+      ${others.length ? `
+        <h3>Other reachable centers</h3>
+        <ul class="alt-list">
+          ${others.map(c => `
+            <li class="alt-row">
+              <span class="alt-row-info">${escapeHtml(c.name)}${centerStatus(c)}</span>
+              <span class="tabular">${formatDistance(c.total_distance_m)}</span>
+            </li>
+          `).join("")}
+        </ul>
+      ` : ""}
     </div>
   `;
 
-  document.getElementById("print-summary-btn")?.addEventListener("click", () => window.print());
+  document.getElementById("print-summary-btn").addEventListener("click", () => window.print());
 }

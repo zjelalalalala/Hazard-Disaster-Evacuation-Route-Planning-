@@ -131,7 +131,107 @@
 #active-scenario-advisory svg { flex: none; }
 #active-scenario-advisory svg:last-child { margin-left: auto; }
 .results-container:empty { display: none; }
-.results-container > .route-summary-block { border: none; gap: 16px; }
+/* Route cards and printable directions */
+.results-container, .route-print {
+  font-size: 1.125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.route-summary-block, .route-print, .route-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.route-heading p { color: var(--color-ink-muted); }
+.route-heading h2 {
+  margin: 4px 0 10px;
+  font-size: 1.625rem;
+  line-height: 1.15;
+  letter-spacing: -.025em;
+  font-weight: 700;
+}
+.route-heading strong, .route-current p, .route-directions li::marker {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.route-heading strong { font-size: 1.3rem; }
+.route-start {
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
+}
+
+/* Let the longest instruction reserve room so the controls stay put. */
+.route-current {
+  display: grid;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--color-primary-tint);
+}
+.route-instruction { grid-area: 1 / 1; min-width: 0; }
+.route-instruction[aria-hidden="true"] { visibility: hidden; }
+.route-instruction[aria-hidden="false"] { animation: choreoFadeRise 180ms var(--ease-out); }
+.route-instruction h3 {
+  margin-top: 12px;
+  font-size: 1.625rem;
+  line-height: 1.25;
+  letter-spacing: -.015em;
+  font-weight: 700;
+}
+.route-instruction h3 span {
+  display: block;
+  margin-top: 6px;
+  font-size: 1.25rem;
+  font-weight: 550;
+}
+.route-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.route-tools { gap: 10px; }
+.route-controls .btn { flex: 1 0 auto; }
+.route-controls .btn--primary { flex-grow: 2; }
+.results-container .btn, .route-details summary, .alt-row {
+  font-size: inherit;
+  min-height: 52px;
+  line-height: 1.35;
+}
+.results-container .btn {
+  padding: 10px;
+  font-weight: 650;
+  white-space: normal;
+  text-align: center;
+}
+.route-details {
+  padding: 5px var(--section-padding);
+  background: var(--color-surface);
+  border-radius: 20px;
+}
+.route-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  font-weight: 650;
+  border-radius: 8px;
+}
+.route-details summary::-webkit-details-marker { display: none; }
+.route-details summary::after { content: "+"; font-size: 1.6rem; font-weight: 400; }
+.route-details[open] summary::after { content: "−"; }
+.route-details p, .route-directions li {
+  border-top: 1px solid var(--color-border);
+  padding: 12px 0;
+}
+.route-directions { margin: 0; padding-left: 1.5em; }
+.route-directions strong, .alt-row .tabular { white-space: nowrap; }
+.route-details .alt-list { margin: 0 0 8px; }
+.route-print .alt-list { margin: 0; padding: 0; }
+.route-print h3 { font-size: inherit; font-weight: 650; }
+.route-print .alt-row { cursor: default; }
+.route-tools .safety-disclaimer { font-size: 1rem; }
+.route-details a { display: flex; align-items: center; min-height: 52px; }
+@media print {
+  body[data-page="results"] :is(.site-header, .page-header .btn) { display: none; }
+  .route-print li { break-inside: avoid; }
+}
 .results-container .callout--blocked { border: 0; background: var(--color-blocked-tint); }
 .results-container:focus { outline: none; }
 #layers-dialog { width: min(350px, calc(100vw - 24px)); }
@@ -151,6 +251,8 @@
 }
 @media (max-width: 739px) {
   .is-map-workspace .site-header { left: var(--inset); justify-content: space-between; }
+  /* Focusing a control below the fold must scroll the sheet, never the map. */
+  .planner-workspace { overflow: clip; }
   .planner-rail {
     inset: auto 0 0;
     height: calc(100dvh - 72px - env(safe-area-inset-top));
@@ -183,7 +285,10 @@
     display: block; margin-top: 14px; font-weight: 600; white-space: nowrap;
     max-width: 100%; text-overflow: ellipsis; overflow: hidden;
   }
-  .planner-rail-scroll { padding-bottom: calc(var(--sheet-offset, 0px) + env(safe-area-inset-bottom)); }
+  .planner-rail-scroll {
+    padding-bottom: calc(var(--sheet-offset, 0px) + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--sheet-offset, 0px) + env(safe-area-inset-bottom));
+  }
   .origin-section { padding-top: 0; border-radius: 0 0 22px 22px; }
   .origin-section h1 { font-size: 28px; line-height: 32px; }
   .planner-place { font-size: 13px; }
@@ -200,6 +305,9 @@
   .map-stage:has(#svg-map-layer:not([hidden])) :is(#map-zoom-in,#map-zoom-out) { display: flex; }
   .map-stage:has(#svg-map-layer:not([hidden])) .map-controls-right { flex-direction: row; }
   .map-stage:has(#svg-map-layer:not([hidden])) .map-toolbar-top { top: calc(12px + env(safe-area-inset-top)); right: 68px; }
+}
+@media (min-width: 740px) {
+  .results-container:has(.route-summary-block) { min-height: calc(100dvh - 2 * var(--inset)); }
 }
 @media (min-width: 740px) and (max-width: 959px) {
   .is-map-workspace .site-header { left: calc(var(--panel-width) + 24px); justify-content: space-between; }
@@ -223,14 +331,13 @@
   [data-snap="collapsed"] .sheet-handle-area { min-height: 98px; }
   [data-snap="collapsed"] .sheet-snap-summary:empty { display: block; margin-top: 14px; }
   [data-snap="collapsed"] .sheet-snap-summary:empty::before { content: "Plan evacuation route"; }
-  [data-snap="expanded"] .results-container:not(:empty) {
-    min-height: calc(100dvh - 172px - env(safe-area-inset-top));
+  [data-snap="expanded"] .results-container:has(.route-summary-block) {
+    min-height: calc(100dvh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
-  [data-snap="expanded"] .results-container > section:last-child { flex: 1; }
   .planner-workspace:has([data-snap="expanded"]) .leaflet-pin-label { visibility: hidden; }
 }
 #origin-dialog { height: min(560px, 80dvh); }
 #origin-options { flex: 1; }
 @media (pointer: coarse) {
-  .alt-row, .btn--compact { min-height: 44px; }
+  .btn--compact { min-height: 44px; }
 }

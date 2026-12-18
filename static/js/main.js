@@ -72,6 +72,7 @@ function initBreakUiSwitcher() {
   if (!params.has("data") && !params.has("dev")) return;
 
   const active = getActiveDataMode();
+  if (active === "sample") return;
   const modes = [
     { id: "demo", label: "Demo data" },
     { id: "worst", label: "Worst case" },
