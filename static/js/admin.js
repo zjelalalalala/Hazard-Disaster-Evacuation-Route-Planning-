@@ -231,10 +231,14 @@ export async function initAdminDashboardPage() {
       holdTimer = setTimeout(async () => {
         holdResetBtn.classList.remove("is-holding");
         holdTimer = null;
-        await api.resetScenarioAccessibility(activeScenario);
-        graph = await api.getGraph(activeScenario);
-        renderTable();
-        toast.warning(`Reset ${formatScenario(activeScenario).toLowerCase()} roads to unverified`);
+        try {
+          await api.resetScenarioAccessibility(activeScenario);
+          graph = await api.getGraph(activeScenario);
+          renderTable();
+          toast.warning(`Reset ${formatScenario(activeScenario).toLowerCase()} roads to unverified`);
+        } catch (err) {
+          toast.error(err.message || "Unable to reset scenario roads");
+        }
       }, 1800);
     });
     holdResetBtn.addEventListener("pointerup", cancelHold);
@@ -1007,19 +1011,23 @@ export async function initManageLocationsPage() {
       toast.error("Enter a location name");
       return;
     }
-    const saved = await api.addOrUpdateLocation({
-      location_id: locIdInput.value ? Number(locIdInput.value) : undefined,
-      name,
-      type: locTypeSelect.value,
-      x: Number(locXInput.value) || 410,
-      y: Number(locYInput.value) || 260,
-      latitude: locLatInput.value ? Number(locLatInput.value) : null,
-      longitude: locLngInput.value ? Number(locLngInput.value) : null
-    });
-    toast.success(`Saved ${saved.name}`);
-    resetLocationForm();
-    graph = await api.getGraph("flooding");
-    renderAll();
+    try {
+      const saved = await api.addOrUpdateLocation({
+        location_id: locIdInput.value ? Number(locIdInput.value) : undefined,
+        name,
+        type: locTypeSelect.value,
+        x: Number(locXInput.value) || 410,
+        y: Number(locYInput.value) || 260,
+        latitude: locLatInput.value ? Number(locLatInput.value) : null,
+        longitude: locLngInput.value ? Number(locLngInput.value) : null
+      });
+      toast.success(`Saved ${saved.name}`);
+      resetLocationForm();
+      graph = await api.getGraph("flooding");
+      renderAll();
+    } catch (err) {
+      toast.error(err.message || "Unable to save location");
+    }
   });
 
   roadForm?.addEventListener("submit", async (e) => {
@@ -1183,22 +1191,30 @@ export async function initAdminReportsPage() {
     listEl.querySelectorAll("[data-approve-report]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = Number(btn.dataset.approveReport);
-        const updated = await api.reviewHazardReport(id, "approved");
-        toast.success(`Approved report #${id}`, {
-          description: `Road #${updated.road_id} marked blocked for ${formatScenario(updated.hazard_type).toLowerCase()}`
-        });
-        render();
+        try {
+          const updated = await api.reviewHazardReport(id, "approved");
+          toast.success(`Approved report #${id}`, {
+            description: `Road #${updated.road_id} marked blocked for ${formatScenario(updated.hazard_type).toLowerCase()}`
+          });
+          render();
+        } catch (err) {
+          toast.error(err.message || "Unable to approve report");
+        }
       });
     });
 
     listEl.querySelectorAll("[data-reject-report]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = Number(btn.dataset.rejectReport);
-        await api.reviewHazardReport(id, "rejected");
-        toast.info(`Rejected report #${id}`, {
-          description: "Road status kept unchanged"
-        });
-        render();
+        try {
+          await api.reviewHazardReport(id, "rejected");
+          toast.info(`Rejected report #${id}`, {
+            description: "Road status kept unchanged"
+          });
+          render();
+        } catch (err) {
+          toast.error(err.message || "Unable to reject report");
+        }
       });
     });
   }
@@ -1265,18 +1281,22 @@ export async function initAdminAnnouncementsPage() {
       toast.error("Enter both a headline and message");
       return;
     }
-    await api.createAnnouncement({
-      title,
-      scenario: scenarioSelect.value,
-      message
-    });
-    toast.success("Published advisory", {
-      description: `Live on the ${formatScenario(scenarioSelect.value).toLowerCase()} planner and bulletin feed`
-    });
-    titleInput.value = "";
-    msgInput.value = "";
-    updatePreview();
-    await renderPublishedList();
+    try {
+      await api.createAnnouncement({
+        title,
+        scenario: scenarioSelect.value,
+        message
+      });
+      toast.success("Published advisory", {
+        description: `Live on the ${formatScenario(scenarioSelect.value).toLowerCase()} planner and bulletin feed`
+      });
+      titleInput.value = "";
+      msgInput.value = "";
+      updatePreview();
+      await renderPublishedList();
+    } catch (err) {
+      toast.error(err.message || "Unable to publish advisory");
+    }
   });
 
   updatePreview();

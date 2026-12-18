@@ -98,26 +98,30 @@ export async function initReportHazardPage() {
     }
     if (hasError) return;
 
-    const created = await api.submitHazardReport({
-      road_id: Number(roadSelect.value),
-      hazard_type: scenarioSelect.value,
-      description: descInput.value.trim(),
-      observed_at: observedInput.value,
-      submitted_by: nameInput.value.trim() || "Barangay Sta. Cruz resident"
-    });
+    try {
+      const created = await api.submitHazardReport({
+        road_id: Number(roadSelect.value),
+        hazard_type: scenarioSelect.value,
+        description: descInput.value.trim(),
+        observed_at: observedInput.value,
+        submitted_by: nameInput.value.trim() || "Barangay Sta. Cruz resident"
+      });
 
-    toast.success(`Report #${created.report_id} sent`, {
-      description: "Saved as pending for administrator verification"
-    });
+      toast.success(`Report #${created.report_id} sent`, {
+        description: "Saved as pending for administrator verification"
+      });
 
-    if (confirmBox) {
-      confirmBox.hidden = false;
-      confirmBox.innerHTML = `
-        <strong>Report #${created.report_id} saved as pending review.</strong>
-        Authorized Barangay Sta. Cruz personnel will verify it before changing ${escapeHtml(formatScenario(scenarioSelect.value))} routes.
-      `;
+      if (confirmBox) {
+        confirmBox.hidden = false;
+        confirmBox.innerHTML = `
+          <strong>Report #${created.report_id} saved as pending review.</strong>
+          Authorized Barangay Sta. Cruz personnel will verify it before changing ${escapeHtml(formatScenario(scenarioSelect.value))} routes.
+        `;
+      }
+      descInput.value = "";
+    } catch (err) {
+      toast.error(err.message || "Unable to submit hazard report");
     }
-    descInput.value = "";
   });
 }
 

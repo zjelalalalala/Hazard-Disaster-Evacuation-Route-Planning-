@@ -2,11 +2,11 @@
    Flask Backend API Client + Seamless Fallback & Haversine Snap Helpers
    - Calls live Flask endpoints (/api/scenarios, /api/locations, /api/graph,
      /api/routes, /admin/login, /api/admin/evacuation-centers, /api/admin/*).
-   - Preserves multi-point OpenStreetMap street polylines (DEMO_ROADS.path_coords)
-     while syncing live SQLite centers, auto-snapped roads, and priority routing.
+   - Uses live SQLite locations, centers, roads, and priority routing directly
+     (straight-line road segments between endpoints; no polylines or CSRF).
    ========================================================================== */
 
-import { DEMO_ROADS, getDatasetByMode, runClientDijkstra } from "./fixtures.js";
+import { getDatasetByMode, runClientDijkstra } from "./fixtures.js";
 
 const STORAGE_KEY = "brgy_stacruz_evac_store_v5";
 const ALL_SCENARIOS = ["flooding", "typhoon", "earthquake", "landslide", "volcanic_eruption"];
@@ -124,7 +124,7 @@ export function computeNearestRoadSnap(latitude, longitude, locations = [], road
 export function getActiveDataMode() {
   const params = new URLSearchParams(window.location.search);
   const mode = params.get("data");
-  if (["demo", "worst", "empty", "one", "huge"].includes(mode)) {
+  if (["demo", "sample", "worst", "empty", "one", "huge"].includes(mode)) {
     return mode;
   }
   return "demo";
@@ -156,15 +156,10 @@ function saveLocalStore(data) {
   } catch (_) {}
 }
 
-function getCsrfToken() {
-  return document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
-}
-
 async function requestJson(url, options = {}) {
   const headers = {
     Accept: "application/json",
     ...(options.body ? { "Content-Type": "application/json" } : {}),
-    ...(getCsrfToken() ? { "X-CSRF-Token": getCsrfToken() } : {}),
     ...(options.headers || {})
   };
   const resp = await fetch(url, {
@@ -178,6 +173,7 @@ async function requestJson(url, options = {}) {
 
 export const api = {
   async getScenarios() {
+    if (getActiveDataMode() === "sample") return ALL_SCENARIOS;
     try {
       const { ok, data } = await requestJson("/api/scenarios");
       if (ok && Array.isArray(data?.scenarios)) {
@@ -198,11 +194,11 @@ export const api = {
       if (graphRes.ok && Array.isArray(graphRes.data?.locations) && graphRes.data.locations.length > 0) {
         const local = loadLocalStore();
         const mergedLocations = mergeLocationsWithDisplayCoords(graphRes.data.locations, local.locations);
-        const mergedRoads = mergeRoadsWithStreetGeometry(graphRes.data.roads, DEMO_ROADS);
+        const roads = (graphRes.data.roads || []).map(({ path_coords, ...r }) => r);
         return {
           ...graphRes.data,
           locations: mergedLocations,
-          roads: mergedRoads,
+          roads,
           usingFallbackData: false
         };
       }
@@ -217,7 +213,7 @@ export const api = {
         local.locations = mergeLocationsWithDisplayCoords(locRes.data.locations, local.locations);
       }
       if (roadRes.ok && Array.isArray(roadRes.data?.roads) && roadRes.data.roads.length > 0) {
-        local.roads = mergeRoadsWithStreetGeometry(roadRes.data.roads, DEMO_ROADS);
+        local.roads = roadRes.data.roads.map(({ path_coords, ...r }) => r);
       }
       return buildLocalGraphResponse(local, scenario, true);
     } catch (_) {
@@ -285,34 +281,62 @@ export const api = {
           status
         })
       });
-      if (!res.ok && res.status === 401) {
-        throw new Error("Admin session expired. Sign in again to save to database.");
+      if (!res.ok) {
+        if (res.status === 401) {
+          throw new Error("Admin session expired. Sign in again to save to database.");
+        }
+        throw new Error(res.data?.error || "Unable to update road accessibility.");
       }
+      return res.data || { ok: true };
     } catch (err) {
-      if (err.message.includes("session expired")) throw err;
+      if (err instanceof Error && !err.message.includes("Failed to fetch")) {
+        throw err;
+      }
     }
     return { ok: true };
   },
 
   async resetScenarioAccessibility(disasterType) {
+    let roads = [];
+    let backendReachable = false;
+    try {
+      const graphRes = await requestJson(`/api/graph?scenario=${encodeURIComponent(disasterType)}`);
+      if (graphRes.ok && Array.isArray(graphRes.data?.roads)) {
+        roads = graphRes.data.roads;
+        backendReachable = true;
+      }
+    } catch (_) {}
+
     const local = loadLocalStore();
-    local.accessibility[disasterType] = {};
-    for (const r of local.roads) {
-      local.accessibility[disasterType][r.road_id] = "unknown";
+    if (!backendReachable) {
+      roads = local.roads || [];
     }
-    saveLocalStore(local);
-    await Promise.all(
-      local.roads.map((r) =>
-        requestJson("/api/admin/accessibility", {
+
+    if (backendReachable) {
+      // Update sequentially so SQLite does not hit database-locked errors on parallel writes.
+      for (const r of roads) {
+        const res = await requestJson("/api/admin/accessibility", {
           method: "POST",
           body: JSON.stringify({
             road_id: Number(r.road_id),
             disaster_type: disasterType,
             status: "unknown"
           })
-        }).catch(() => null)
-      )
-    );
+        });
+        if (!res.ok) {
+          if (res.status === 401) {
+            throw new Error("Admin session expired. Sign in again to reset roads.");
+          }
+          throw new Error(res.data?.error || `Unable to reset road #${r.road_id}.`);
+        }
+      }
+    }
+
+    local.accessibility[disasterType] = {};
+    for (const r of roads) {
+      local.accessibility[disasterType][r.road_id] = "unknown";
+    }
+    saveLocalStore(local);
     return { ok: true };
   },
 
@@ -450,11 +474,17 @@ export const api = {
     const local = loadLocalStore();
     if (payload.location_id) {
       try {
-        await requestJson("/api/admin/locations", {
+        const res = await requestJson("/api/admin/locations", {
           method: "POST",
           body: JSON.stringify(payload)
         });
-      } catch (_) {}
+        if (!res.ok) {
+          if (res.status === 401) throw new Error("Admin session expired. Sign in again.");
+          throw new Error(res.data?.error || "Unable to update location.");
+        }
+      } catch (err) {
+        if (err instanceof Error && !err.message.includes("Failed to fetch")) throw err;
+      }
       const idx = local.locations.findIndex((l) => Number(l.location_id) === Number(payload.location_id));
       if (idx >= 0) {
         local.locations[idx] = { ...local.locations[idx], ...payload };
@@ -469,10 +499,16 @@ export const api = {
         method: "POST",
         body: JSON.stringify(payload)
       });
-      if (res.ok && res.data?.location_id) {
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("Admin session expired. Sign in again.");
+        throw new Error(res.data?.error || "Unable to save location.");
+      }
+      if (res.data?.location_id) {
         newId = Number(res.data.location_id);
       }
-    } catch (_) {}
+    } catch (err) {
+      if (err instanceof Error && !err.message.includes("Failed to fetch")) throw err;
+    }
 
     const created = {
       location_id: newId,
@@ -505,14 +541,15 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ location_a: a, location_b: b, distance_m: dist })
       });
-      if (!res.ok && res.status === 409) {
-        throw new Error(res.data?.error || "A road connecting these two locations already exists.");
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("Admin session expired. Sign in again.");
+        throw new Error(res.data?.error || "Unable to add road segment.");
       }
-      if (res.ok && res.data?.road_id) {
+      if (res.data?.road_id) {
         roadId = Number(res.data.road_id);
       }
     } catch (err) {
-      if (err.message.includes("already exists")) throw err;
+      if (err instanceof Error && !err.message.includes("Failed to fetch")) throw err;
     }
 
     const created = { road_id: roadId, location_a: a, location_b: b, distance_m: dist };
@@ -522,13 +559,15 @@ export const api = {
   },
 
   async getAnnouncements(scenario = "all") {
-    try {
-      const q = scenario && scenario !== "all" ? `?scenario=${encodeURIComponent(scenario)}` : "";
-      const { ok, data } = await requestJson(`/api/announcements${q}`);
-      if (ok && Array.isArray(data?.announcements)) {
-        return data.announcements;
-      }
-    } catch (_) {}
+    if (getActiveDataMode() !== "sample") {
+      try {
+        const q = scenario && scenario !== "all" ? `?scenario=${encodeURIComponent(scenario)}` : "";
+        const { ok, data } = await requestJson(`/api/announcements${q}`);
+        if (ok && Array.isArray(data?.announcements)) {
+          return data.announcements;
+        }
+      } catch (_) {}
+    }
 
     const local = loadLocalStore();
     const list = (local.announcements || []).filter((a) => a.status === "published");
@@ -540,12 +579,18 @@ export const api = {
 
   async createAnnouncement({ title, scenario, message }) {
     try {
-      const { ok, data } = await requestJson("/api/admin/announcements", {
+      const res = await requestJson("/api/admin/announcements", {
         method: "POST",
         body: JSON.stringify({ title, scenario, message })
       });
-      if (ok && data?.announcement) return data.announcement;
-    } catch (_) {}
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("Admin session expired. Sign in again.");
+        throw new Error(res.data?.error || "Unable to publish advisory.");
+      }
+      if (res.data?.announcement) return res.data.announcement;
+    } catch (err) {
+      if (err instanceof Error && !err.message.includes("Failed to fetch")) throw err;
+    }
 
     const local = loadLocalStore();
     const created = {
@@ -576,12 +621,17 @@ export const api = {
 
   async submitHazardReport(payload) {
     try {
-      const { ok, data } = await requestJson("/api/reports", {
+      const res = await requestJson("/api/reports", {
         method: "POST",
         body: JSON.stringify(payload)
       });
-      if (ok && data?.report_id) return data;
-    } catch (_) {}
+      if (!res.ok) {
+        throw new Error(res.data?.error || "Unable to submit hazard report.");
+      }
+      if (res.data?.report_id) return res.data;
+    } catch (err) {
+      if (err instanceof Error && !err.message.includes("Failed to fetch")) throw err;
+    }
 
     const local = loadLocalStore();
     const created = {
@@ -601,12 +651,18 @@ export const api = {
 
   async reviewHazardReport(reportId, decision) {
     try {
-      const { ok, data } = await requestJson(`/api/admin/reports/${encodeURIComponent(reportId)}/review`, {
+      const res = await requestJson(`/api/admin/reports/${encodeURIComponent(reportId)}/review`, {
         method: "POST",
         body: JSON.stringify({ status: decision })
       });
-      if (ok && data) return data;
-    } catch (_) {}
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("Admin session expired. Sign in again.");
+        throw new Error(res.data?.error || "Unable to review hazard report.");
+      }
+      if (res.data) return res.data;
+    } catch (err) {
+      if (err instanceof Error && !err.message.includes("Failed to fetch")) throw err;
+    }
 
     const local = loadLocalStore();
     const report = (local.reports || []).find((r) => Number(r.report_id) === Number(reportId));
@@ -645,7 +701,7 @@ function removeLocationFromLocalStore(id) {
 
 function buildLocalGraphResponse(store, scenario, usingFallbackData) {
   const statusMap = store.accessibility?.[scenario] || {};
-  const roads = store.roads.map((r) => ({
+  const roads = store.roads.map(({ path_coords, ...r }) => ({
     ...r,
     status: statusMap[r.road_id] || "unknown",
     verified_on: "2026-11-27"
@@ -670,26 +726,6 @@ function mergeLocationsWithDisplayCoords(dbLocations, seedLocations) {
       y: loc.y ?? match?.y ?? 120 + Math.floor(idx / 5) * 140,
       latitude: loc.latitude ?? match?.latitude ?? null,
       longitude: loc.longitude ?? match?.longitude ?? null
-    };
-  });
-}
-
-function mergeRoadsWithStreetGeometry(dbRoads, seedRoads) {
-  const seedById = new Map((seedRoads || []).map((r) => [Number(r.road_id), r]));
-  const seedByPair = new Map(
-    (seedRoads || []).map((r) => {
-      const lo = Math.min(Number(r.location_a), Number(r.location_b));
-      const hi = Math.max(Number(r.location_a), Number(r.location_b));
-      return [`${lo}:${hi}`, r];
-    })
-  );
-  return dbRoads.map((r) => {
-    const lo = Math.min(Number(r.location_a), Number(r.location_b));
-    const hi = Math.max(Number(r.location_a), Number(r.location_b));
-    const match = seedById.get(Number(r.road_id)) || seedByPair.get(`${lo}:${hi}`);
-    return {
-      ...r,
-      path_coords: r.path_coords || match?.path_coords || null
     };
   });
 }
