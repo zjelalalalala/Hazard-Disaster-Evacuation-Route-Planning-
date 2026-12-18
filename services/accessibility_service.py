@@ -1,3 +1,4 @@
+import sqlite3
 from typing import Any
 
 from database.db import get_connection
@@ -56,6 +57,7 @@ def set_road_status(
     status: str,
     verified_on: str | None = None,
     updated_by: int | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> None:
     """Insert or update a road's status for a validated disaster scenario."""
     if isinstance(road_id, bool) or not isinstance(road_id, int) or road_id <= 0:
@@ -64,8 +66,15 @@ def set_road_status(
     if not isinstance(status, str) or status not in VALID_ROAD_STATUSES:
         raise ValueError(f"Invalid road status: {status!r}")
 
-    with get_connection() as conn:
-        conn.execute(
+    def _apply(active_conn: sqlite3.Connection) -> None:
+        road_exists = active_conn.execute(
+            "SELECT 1 FROM roads WHERE road_id = ?",
+            (road_id,),
+        ).fetchone()
+        if not road_exists:
+            raise ValueError(f"Road {road_id} does not exist.")
+
+        active_conn.execute(
             """
             INSERT INTO road_accessibility (road_id, disaster_type, status, verified_on, updated_by)
             VALUES (?, ?, ?, ?, ?)
@@ -78,3 +87,10 @@ def set_road_status(
             """,
             (road_id, scenario, status, verified_on, updated_by),
         )
+
+    if conn is not None:
+        _apply(conn)
+        return
+
+    with get_connection() as active_conn:
+        _apply(active_conn)

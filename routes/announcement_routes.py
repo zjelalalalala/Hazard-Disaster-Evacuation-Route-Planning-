@@ -19,7 +19,14 @@ def list_announcements():
 @announcement_bp.route("/api/admin/announcements", methods=["POST"])
 @admin_required
 def add_announcement():
-    data = request.get_json(silent=True) or {}
+    raw_data = request.get_json(silent=True)
+    if raw_data is None:
+        data = {}
+    elif isinstance(raw_data, dict):
+        data = raw_data
+    else:
+        return jsonify({"error": "Invalid JSON payload."}), 400
+
     try:
         created = create_announcement(
             title=data.get("title", ""),

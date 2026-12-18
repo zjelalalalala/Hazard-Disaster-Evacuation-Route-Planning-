@@ -40,10 +40,16 @@ def create_report(
     if isinstance(road_id, bool) or not isinstance(road_id, int) or road_id <= 0:
         raise ValueError("road_id must be a positive integer.")
 
-    clean_hazard = (hazard_type or "").strip()
-    if not clean_hazard:
+    if not isinstance(hazard_type, str) or not hazard_type.strip():
         raise ValueError("hazard_type is required.")
+    if description is not None and not isinstance(description, str):
+        raise ValueError("description must be a string.")
+    if observed_at is not None and not isinstance(observed_at, str):
+        raise ValueError("observed_at must be a string.")
+    if submitted_by is not None and not isinstance(submitted_by, str):
+        raise ValueError("submitted_by must be a string.")
 
+    clean_hazard = hazard_type.strip()
     clean_description = (description or "").strip()
     clean_observed = (observed_at or "").strip() or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     clean_submitter = (submitted_by or "").strip() or "Anonymous Resident"
@@ -93,7 +99,7 @@ def review_report(
     """Approve or reject a hazard report and block the road on matching scenario approvals."""
     if isinstance(report_id, bool) or not isinstance(report_id, int) or report_id <= 0:
         raise ValueError("report_id must be a positive integer.")
-    if decision not in VALID_REVIEW_DECISIONS:
+    if not isinstance(decision, str) or decision not in VALID_REVIEW_DECISIONS:
         raise ValueError("Decision must be 'approved' or 'rejected'.")
 
     with get_connection() as conn:
@@ -129,16 +135,17 @@ def review_report(
             (report_id,),
         ).fetchone()
 
-    updated = dict(row)
+        updated = dict(row)
 
-    if decision == "approved" and updated["hazard_type"] in VALID_DISASTER_SCENARIOS:
-        verified_today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-        set_road_status(
-            road_id=int(updated["road_id"]),
-            scenario=updated["hazard_type"],
-            status="blocked",
-            verified_on=verified_today,
-            updated_by=reviewed_by,
-        )
+        if decision == "approved" and updated["hazard_type"] in VALID_DISASTER_SCENARIOS:
+            verified_today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            set_road_status(
+                road_id=int(updated["road_id"]),
+                scenario=updated["hazard_type"],
+                status="blocked",
+                verified_on=verified_today,
+                updated_by=reviewed_by,
+                conn=conn,
+            )
 
     return updated

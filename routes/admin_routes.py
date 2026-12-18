@@ -362,12 +362,19 @@ def admin_roads():
 @admin_bp.route("/api/admin/accessibility", methods=["POST"])
 @admin_required
 def update_accessibility():
-    data = request.get_json(silent=True) or {}
+    raw_data = request.get_json(silent=True)
+    if raw_data is None:
+        data = {}
+    elif isinstance(raw_data, dict):
+        data = raw_data
+    else:
+        return jsonify({"error": "Invalid accessibility payload."}), 400
+
     raw_road_id = data.get("road_id")
     disaster_type = data.get("disaster_type")
     status = data.get("status")
 
-    if isinstance(raw_road_id, bool) or raw_road_id is None:
+    if isinstance(raw_road_id, (bool, float)) or raw_road_id is None:
         return jsonify({"error": "Invalid accessibility payload."}), 400
 
     try:

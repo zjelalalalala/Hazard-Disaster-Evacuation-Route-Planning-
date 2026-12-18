@@ -8,10 +8,17 @@ report_bp = Blueprint("reports", __name__)
 
 @report_bp.route("/api/reports", methods=["POST"])
 def submit_report():
-    data = request.get_json(silent=True) or {}
+    raw_data = request.get_json(silent=True)
+    if raw_data is None:
+        data = {}
+    elif isinstance(raw_data, dict):
+        data = raw_data
+    else:
+        return jsonify({"error": "Invalid JSON payload."}), 400
+
     raw_road_id = data.get("road_id")
 
-    if isinstance(raw_road_id, bool) or raw_road_id is None:
+    if isinstance(raw_road_id, (bool, float)) or raw_road_id is None:
         return jsonify({"error": "Invalid road_id."}), 400
     try:
         road_id = int(raw_road_id)
@@ -41,7 +48,14 @@ def list_reports():
 @report_bp.route("/api/admin/reports/<int:report_id>/review", methods=["POST"])
 @admin_required
 def review_hazard_report(report_id: int):
-    data = request.get_json(silent=True) or {}
+    raw_data = request.get_json(silent=True)
+    if raw_data is None:
+        data = {}
+    elif isinstance(raw_data, dict):
+        data = raw_data
+    else:
+        return jsonify({"error": "Invalid JSON payload."}), 400
+
     decision = data.get("status", "")
     admin_id, _ = _current_actor_label()
 

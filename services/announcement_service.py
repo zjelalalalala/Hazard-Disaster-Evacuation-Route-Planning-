@@ -34,15 +34,15 @@ def get_announcements(scenario: str | None = None) -> list[dict[str, Any]]:
 
 def create_announcement(title: str, scenario: str, message: str) -> dict[str, Any]:
     """Validate and insert a new published announcement."""
-    clean_title = (title or "").strip()
-    clean_message = (message or "").strip()
-
-    if not clean_title:
+    if not isinstance(title, str) or not title.strip():
         raise ValueError("Announcement title is required.")
-    if not clean_message:
+    if not isinstance(message, str) or not message.strip():
         raise ValueError("Announcement message is required.")
     if not isinstance(scenario, str) or scenario not in VALID_DISASTER_SCENARIOS:
         raise ValueError(f"Invalid disaster scenario: {scenario!r}")
+
+    clean_title = title.strip()
+    clean_message = message.strip()
 
     published_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
