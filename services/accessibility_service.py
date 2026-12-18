@@ -1,4 +1,3 @@
-
 from typing import Any
 
 from database.db import get_connection
@@ -51,7 +50,13 @@ def get_roads_for_scenario(scenario: str) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-def set_road_status(road_id: int, scenario: str, status: str) -> None:
+def set_road_status(
+    road_id: int,
+    scenario: str,
+    status: str,
+    verified_on: str | None = None,
+    updated_by: int | None = None,
+) -> None:
     """Insert or update a road's status for a validated disaster scenario."""
     if isinstance(road_id, bool) or not isinstance(road_id, int) or road_id <= 0:
         raise ValueError("road_id must be a positive integer")
@@ -62,12 +67,14 @@ def set_road_status(road_id: int, scenario: str, status: str) -> None:
     with get_connection() as conn:
         conn.execute(
             """
-            INSERT INTO road_accessibility (road_id, disaster_type, status)
-            VALUES (?, ?, ?)
+            INSERT INTO road_accessibility (road_id, disaster_type, status, verified_on, updated_by)
+            VALUES (?, ?, ?, ?, ?)
             ON CONFLICT (road_id, disaster_type)
             DO UPDATE SET
                 status = excluded.status,
+                verified_on = COALESCE(excluded.verified_on, road_accessibility.verified_on),
+                updated_by = COALESCE(excluded.updated_by, road_accessibility.updated_by),
                 updated_at = CURRENT_TIMESTAMP
             """,
-            (road_id, scenario, status),
+            (road_id, scenario, status, verified_on, updated_by),
         )

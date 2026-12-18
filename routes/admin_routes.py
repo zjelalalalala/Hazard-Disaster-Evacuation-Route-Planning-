@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from functools import wraps
 from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
+from services.accessibility_service import set_road_status
 from database.db import get_connection
 from graph.dijkstra import normalize_hazard_list
 from services.route_service import (
@@ -362,32 +363,33 @@ def admin_roads():
 @admin_required
 def update_accessibility():
     data = request.get_json(silent=True) or {}
-    road_id = data.get("road_id")
+    raw_road_id = data.get("road_id")
     disaster_type = data.get("disaster_type")
     status = data.get("status")
 
-    if not road_id or disaster_type not in VALID_SCENARIOS or status not in ("passable", "blocked", "unknown"):
+    if isinstance(raw_road_id, bool) or raw_road_id is None:
+        return jsonify({"error": "Invalid accessibility payload."}), 400
+
+    try:
+        road_id = int(raw_road_id)
+    except (TypeError, ValueError):
         return jsonify({"error": "Invalid accessibility payload."}), 400
 
     admin_id, _ = _current_actor_label()
     verified_today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    with get_connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO road_accessibility (road_id, disaster_type, status, verified_on, updated_by)
-            VALUES (?, ?, ?, ?, ?)
-            ON CONFLICT(road_id, disaster_type)
-            DO UPDATE SET
-                status = excluded.status,
-                verified_on = excluded.verified_on,
-                updated_by = excluded.updated_by,
-                updated_at = CURRENT_TIMESTAMP
-            """,
-            (int(road_id), disaster_type, status, verified_today, admin_id),
-        )
-        conn.commit()
-    return jsonify({"message": "Road accessibility updated."})
 
+    try:
+        set_road_status(
+            road_id=road_id,
+            scenario=disaster_type,
+            status=status,
+            verified_on=verified_today,
+            updated_by=admin_id,
+        )
+    except ValueError:
+        return jsonify({"error": "Invalid accessibility payload."}), 400
+
+    return jsonify({"message": "Road accessibility updated."})
 
 @admin_bp.route("/api/admin/evacuation-centers", methods=["GET", "POST"])
 @admin_required
