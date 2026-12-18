@@ -18,13 +18,13 @@ const THEME_KEY = "brgy_stacruz_theme_v2";
 
 function initTheme() {
   // Daylight-first by commitment (prevents 90% dark-navy dashboard default)
-  const saved = localStorage.getItem(THEME_KEY);
+  const saved = document.documentElement.dataset.theme;
   const initial = saved === "dark" ? "dark" : "light";
   applyTheme(initial);
 
   const toggle = () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    localStorage.setItem(THEME_KEY, next);
+    try { localStorage.setItem(THEME_KEY, next); } catch {}
     applyTheme(next);
   };
 
@@ -36,26 +36,33 @@ function initTheme() {
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  const color = theme === "dark" ? "#0f1013" : "#16181d";
+  const color = theme === "dark" ? "#212121" : "#ffffff";
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
     meta.setAttribute("content", color);
   });
   const btn = document.getElementById("theme-toggle-btn");
   if (btn) {
-    btn.innerHTML = theme === "dark" ? icon("sun", 16) : icon("moon", 16);
+    btn.innerHTML = theme === "dark" ? icon("sun", 21) : icon("moon", 21);
     btn.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
   }
 }
 
-function initMobileNav() {
-  const toggle = document.getElementById("mobile-nav-toggle");
-  const nav = document.getElementById("site-nav");
-  if (!toggle || !nav) return;
-
-  toggle.addEventListener("click", () => {
-    const open = nav.classList.toggle("is-open");
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    toggle.innerHTML = open ? icon("close", 18) : icon("menu", 18);
+function initDialogs() {
+  for (const dialog of document.querySelectorAll(".app-dialog")) {
+    const close = dialog.querySelector("[data-close]");
+    close.innerHTML = icon("close", 21);
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close();
+    });
+  }
+  document.getElementById("mobile-nav-toggle")?.addEventListener("click", () => {
+    document.getElementById("nav-drawer").showModal();
+  });
+  document.getElementById("layers-btn")?.addEventListener("click", () => {
+    document.getElementById("layers-dialog").showModal();
   });
 }
 
@@ -112,7 +119,7 @@ async function initAdminLogout() {
 
 document.addEventListener("DOMContentLoaded", () => {
   initTheme();
-  initMobileNav();
+  initDialogs();
   initBreakUiSwitcher();
   initAdminLogout();
 

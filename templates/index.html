@@ -6,61 +6,48 @@
 {% block page_id %}planner{% endblock %}
 
 {% block head_extra %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css" crossorigin="" />
 {% endblock %}
 
 {% block content %}
 <main id="main-content" class="planner-workspace">
   <aside class="planner-rail mobile-sheet" id="planner-sheet" aria-label="Evacuation route controls and results">
-    <div class="sheet-handle-area" id="sheet-handle" role="button" tabindex="0" aria-label="Drag or tap to resize route panel">
+    <button type="button" class="sheet-handle-area" id="sheet-handle" aria-label="Resize route panel">
       <span class="sheet-grabber" aria-hidden="true"></span>
-      <span class="sheet-snap-summary" id="sheet-snap-summary">Drag up to plan route</span>
-    </div>
-
+      <span class="sheet-snap-summary" id="sheet-snap-summary"></span>
+    </button>
     <div class="planner-rail-scroll scroll-contain">
-      <h1>Evacuation routes</h1>
-
-      <div class="callout callout--advisory" id="active-scenario-advisory" hidden></div>
-
       <form class="planner-form" id="route-planner-form" novalidate>
-        <div class="field-group">
-          <label class="field-label" for="start-location-select">
-            <span>Starting location</span>
-            <span class="field-hint">Manual selection</span>
-          </label>
-          <select class="select-control" id="start-location-select" name="start_location_id" required>
-            <option value="">Loading locations…</option>
-          </select>
-        </div>
-
-        <div class="field-group">
-          <span class="field-label" id="scenario-group-label">Disaster scenario</span>
+        <section class="planner-section origin-section">
+          <h1>Evacuation Routes</h1>
+          <p class="planner-place">Barangay Sta. Cruz, Antipolo <strong id="sample-data-strip" hidden>Sample network</strong></p>
+          <button type="button" id="start-location-select" class="location-search" aria-haspopup="dialog" disabled>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 5 5"/></svg>
+            <span class="sr-only">Starting location</span>
+            <span id="origin-name">Loading locations…</span>
+          </button>
+          <div id="quick-locations"></div>
+        </section>
+        <section class="planner-section hazard-section">
+          <h2 id="scenario-group-label">Disaster Scenario</h2>
           <div class="scenario-grid" id="scenario-selector-grid" role="group" aria-labelledby="scenario-group-label"></div>
-        </div>
-
-        <button type="submit" class="btn btn--primary btn--full" id="find-route-btn">
-          <span id="find-route-btn-label">Find nearest center</span>
-        </button>
+          <button type="submit" class="btn btn--primary btn--full" id="find-route-btn">
+            <span id="find-route-btn-label">Find nearest center</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </button>
+        </section>
       </form>
-
-      <div class="results-container" id="route-results-region" aria-live="polite"></div>
+      <div class="results-container" id="route-results-region" tabindex="-1" aria-live="polite"></div>
+      <div class="planner-section" id="active-scenario-advisory" hidden></div>
     </div>
   </aside>
 
   <section class="map-stage" aria-label="Barangay Sta. Cruz road network">
     <div class="map-toolbar-top">
-      <div class="floating-chrome map-network-summary" id="map-active-scenario-label"></div>
-
       <div class="map-controls-right">
-        <div class="segmented floating-chrome" role="tablist" aria-label="Map view">
-          <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-map-view="svg">
-            Schematic
-          </button>
-          <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-map-view="leaflet">
-            Street map
-          </button>
-        </div>
-
+        <button type="button" class="zoom-btn floating-chrome" id="layers-btn" aria-label="Map layers and legend" aria-haspopup="dialog">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 7 12 2l10 5-10 5Z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg>
+        </button>
         <div class="floating-chrome zoom-stack" role="group" aria-label="Map zoom">
           <button type="button" class="zoom-btn" id="map-zoom-in" aria-label="Zoom in">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
@@ -75,24 +62,45 @@
       </div>
     </div>
 
-    <div class="map-canvas-layer" id="svg-map-layer">
+    <div class="map-canvas-layer" id="svg-map-layer" hidden>
       <svg class="schematic-svg" id="schematic-svg" viewBox="0 0 820 520" role="img" aria-label="Schematic road network graph of Barangay Sta. Cruz"></svg>
     </div>
 
-    <div class="map-canvas-layer" id="leaflet-map-layer" hidden></div>
+    <div class="map-canvas-layer" id="leaflet-map-layer"></div>
 
     <div class="map-popover" id="map-inspect-popover" role="dialog" aria-label="Road or location details" hidden></div>
 
-    <aside class="floating-chrome map-legend" aria-label="Map legend">
-      <span class="legend-item"><span class="legend-swatch legend-swatch--route"></span>Shortest route</span>
+    {% macro legend() %}
+      <span class="legend-item"><span class="legend-swatch legend-swatch--route"></span>Route</span>
       <span class="legend-item"><span class="legend-swatch legend-swatch--passable"></span>Passable</span>
       <span class="legend-item"><span class="legend-swatch legend-swatch--blocked"></span>Blocked</span>
       <span class="legend-item"><span class="legend-swatch legend-swatch--unknown"></span>Unverified</span>
-    </aside>
+    {% endmacro %}
+    <aside class="floating-chrome map-legend" aria-label="Map legend">{{ legend() }}</aside>
+    <dialog class="app-dialog" id="layers-dialog" aria-labelledby="layers-heading">
+      <div class="dialog-heading">
+        <h2 id="layers-heading">Map layers</h2>
+        <button type="button" class="header-icon-btn" data-close aria-label="Close map layers"></button>
+      </div>
+      <div class="segmented" role="group" aria-label="Map view">
+        <button type="button" class="segmented-btn is-active" aria-pressed="true" data-map-view="leaflet">Street map</button>
+        <button type="button" class="segmented-btn" aria-pressed="false" data-map-view="svg">Schematic</button>
+      </div>
+      <div class="map-network-summary" id="map-active-scenario-label"></div>
+      <div class="layer-key">{{ legend() }}</div>
+    </dialog>
   </section>
+  <dialog class="app-dialog" id="origin-dialog" aria-labelledby="origin-heading">
+    <div class="dialog-heading">
+      <h2 id="origin-heading">Starting location</h2>
+      <button type="button" class="header-icon-btn" data-close aria-label="Close locations"></button>
+    </div>
+    <input class="input-control" id="origin-filter" type="search" placeholder="Search landmarks or intersections" aria-label="Search landmarks or intersections" autofocus />
+    <div id="origin-options"></div>
+  </dialog>
 </main>
 {% endblock %}
 
 {% block scripts %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+<script src="/static/vendor/leaflet/leaflet.js" crossorigin="" defer></script>
 {% endblock %}

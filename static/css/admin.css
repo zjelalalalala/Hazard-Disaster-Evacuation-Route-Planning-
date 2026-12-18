@@ -1,10 +1,4 @@
-/* ==========================================================================
-   Unslopped Admin Suite (Linear / Vercel Single-Sidebar Shell)
-   - Dedicated Graphite Sidebar (30% structure) + Stone Canvas (60%) + Cobalt (10%)
-   - Right-aligned quantity columns (Tip 17), zero repeated metadata
-   ========================================================================== */
-
-/* Hide top horizontal site-header inside Admin Shell so there is ONE navigation! */
+/* Admin workspace with a single navigation area */
 body.is-admin-workspace > .site-header {
   display: none;
 }
@@ -29,7 +23,7 @@ body.is-admin-workspace > .site-header {
 
 .admin-brand {
   padding: 0 var(--space-3) var(--space-4);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--color-border);
   margin-bottom: var(--space-3);
 }
 
@@ -58,7 +52,7 @@ body.is-admin-workspace > .site-header {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 6px 12px;
   border-radius: var(--radius-xs);
   color: var(--color-rail-muted);
@@ -79,7 +73,7 @@ body.is-admin-workspace > .site-header {
   flex-direction: column;
   gap: 4px;
   padding-top: var(--space-3);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid var(--color-border);
 }
 
 .admin-footer-btn {
@@ -106,7 +100,7 @@ body.is-admin-workspace > .site-header {
   font-size: var(--text-caption);
   font-weight: 500;
   color: var(--color-rail-ink);
-  background-color: rgba(255, 255, 255, 0.12);
+  background-color: var(--color-surface-panel);
   padding: 1px 7px;
   border-radius: var(--radius-xs);
   font-variant-numeric: tabular-nums;
@@ -144,11 +138,11 @@ body.is-admin-workspace > .site-header {
   }
   .admin-nav-item {
     white-space: nowrap;
-    min-height: 36px;
+    min-height: 44px;
     padding: 6px 10px;
   }
   .admin-sidebar-footer {
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--color-border);
     padding-top: var(--space-2);
     flex-direction: row;
     flex-wrap: wrap;
@@ -499,6 +493,8 @@ body.is-admin-workspace > .site-header {
   gap: var(--space-3);
 }
 
+.advisory-card h2 { margin: 4px 0 0; font-weight: 650; }
+
 .advisory-meta {
   display: flex;
   flex-wrap: wrap;
@@ -566,7 +562,7 @@ body.is-admin-workspace > .site-header {
 @media (hover: hover) and (pointer: fine) {
   .admin-nav-item:hover:not(.is-active),
   .admin-footer-btn:hover {
-    background-color: rgba(255, 255, 255, 0.06);
+    background-color: var(--color-surface-panel);
     color: var(--color-rail-ink);
   }
   .status-opt-btn:hover:not(.is-passable):not(.is-blocked):not(.is-unknown) {

@@ -1,154 +1,69 @@
-/* ==========================================================================
-   Mobile Vaul-Inspired Gesture Bottom Sheet (gestures + apple-design)
-   - Strict Track vs. Release phase split:
-     * Track phase: 1:1 pointer tracking via direct sheetEl.style.transform,
-       pointer capture, grab offset respected, multi-touch lock, rubber-band
-       progressive resistance at boundaries, ZERO inherited CSS variables.
-     * Release phase: Apple momentum projection + velocity/distance snap across
-       3 detents (Expanded 0%, Mid 38%, Collapsed 74%).
-   ========================================================================== */
+/* Drag at pointer speed, then project a short release velocity onto three stops. */
+export function initMobileBottomSheet(sheet, handle) {
+  const mobile = matchMedia("(max-width: 739px)");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const scroll = sheet.querySelector(".planner-rail-scroll");
+  let snap = "mid";
+  let drag;
+  let moved = false;
 
-function rubberband(overshoot, dimension, constant = 0.55) {
-  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
-}
-
-function project(initialVelocityPxPerSec, decelerationRate = 0.996) {
-  return ((initialVelocityPxPerSec / 1000) * decelerationRate) / (1 - decelerationRate);
-}
-
-export function initMobileBottomSheet(sheetEl, handleEl) {
-  if (!sheetEl || !handleEl) return null;
-
-  // Detents expressed as fraction of sheet height translated downward
-  const DETENTS = {
-    expanded: 0,
-    mid: 0.38,
-    collapsed: 0.74
-  };
-
-  let currentSnap = "mid";
-  let isDragging = false;
-  let activePointerId = null;
-  let startY = 0;
-  let baseTranslatePx = 0;
-  let history = [];
-
-  function isMobileViewport() {
-    return window.matchMedia("(max-width: 899px)").matches;
+  function stops(height) {
+    const mid = sheet.dataset.hasOrigin !== "true" ? Math.max(height * .22, height - 610) : height * .34;
+    return { expanded: 0, mid, collapsed: Math.max(0, height - 98) };
   }
 
-  function getSheetHeight() {
-    return sheetEl.getBoundingClientRect().height || window.innerHeight * 0.82;
+  function snapTo(name, reframe = true) {
+    snap = name;
+    drag = null;
+    sheet.classList.remove("is-dragging");
+    const height = sheet.offsetHeight;
+    const offset = mobile.matches ? stops(height)[snap] : 0;
+    sheet.dataset.snap = mobile.matches ? snap : "desktop";
+    sheet.style.transform = mobile.matches ? `translateY(${offset}px)` : "";
+    sheet.style.setProperty("--sheet-offset", offset + "px");
+    sheet.parentElement.style.setProperty("--sheet-visible", (mobile.matches ? height - offset : 0) + "px");
+    handle.setAttribute("aria-label", snap === "expanded" ? "Minimize route panel" : "Expand route panel");
+    scroll.inert = mobile.matches && snap === "collapsed";
+    if (reframe) sheet.dispatchEvent(new Event("snap"));
   }
 
-  function snapTo(snapName) {
-    currentSnap = DETENTS[snapName] !== undefined ? snapName : "mid";
-    if (!isMobileViewport()) {
-      sheetEl.style.transform = "";
-      return;
-    }
-    const pct = DETENTS[currentSnap] * 100;
-    sheetEl.classList.remove("is-dragging");
-    sheetEl.style.transform = `translateY(${pct}%)`;
-    sheetEl.dataset.snap = currentSnap;
-  }
-
-  handleEl.addEventListener("pointerdown", (e) => {
-    if (!isMobileViewport()) return;
-    if (isDragging) return; // Multi-touch guard (gestures Hard Rule)
-
-    isDragging = true;
-    activePointerId = e.pointerId;
-    startY = e.clientY;
-
-    // Read live presentation value so interrupting mid-transition never jumps!
-    const computed = window.getComputedStyle(sheetEl).transform;
-    if (computed && computed !== "none") {
-      const matrix = new DOMMatrixReadOnly(computed);
-      baseTranslatePx = matrix.m42;
-    } else {
-      baseTranslatePx = DETENTS[currentSnap] * getSheetHeight();
-    }
-
-    history = [{ y: e.clientY, t: performance.now() }];
-    sheetEl.classList.add("is-dragging");
-    handleEl.setPointerCapture(e.pointerId);
+  handle.addEventListener("pointerdown", (event) => {
+    if (!mobile.matches || drag || event.button !== 0) return;
+    moved = false;
+    const { clientY: y, pointerId: id } = event;
+    const base = new DOMMatrixReadOnly(getComputedStyle(sheet).transform).m42;
+    drag = { id, base, y, stops: stops(sheet.offsetHeight), samples: [] };
+    sheet.classList.add("is-dragging");
+    sheet.style.transform = `translateY(${base}px)`;
+    handle.setPointerCapture(id);
   });
-
-  handleEl.addEventListener("pointermove", (e) => {
-    if (!isDragging || e.pointerId !== activePointerId) return;
-    const h = getSheetHeight();
-    const minPx = 0;
-    const maxPx = h * DETENTS.collapsed;
-    const rawPx = baseTranslatePx + (e.clientY - startY);
-
-    let finalPx = rawPx;
-    if (rawPx < minPx) {
-      finalPx = minPx - rubberband(minPx - rawPx, h);
-    } else if (rawPx > maxPx) {
-      finalPx = maxPx + rubberband(rawPx - maxPx, h);
-    }
-
-    // Write transform directly on sheet element (never a parent CSS variable)
-    sheetEl.style.transform = `translateY(${finalPx.toFixed(1)}px)`;
-
-    const now = performance.now();
-    history.push({ y: e.clientY, t: now });
-    if (history.length > 5) history.shift();
+  handle.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== drag?.id) return;
+    const dy = event.clientY - drag.y;
+    moved ||= Math.abs(dy) > 5;
+    const raw = drag.base + dy;
+    const clamped = Math.max(0, Math.min(drag.stops.collapsed, raw));
+    const offset = clamped + (raw - clamped) * .16;
+    sheet.style.transform = `translateY(${offset}px)`;
+    drag.samples.push({ y: event.clientY, time: event.timeStamp });
+    if (drag.samples.length > 6) drag.samples.shift();
   });
-
-  function finishDrag(e) {
-    if (!isDragging || e.pointerId !== activePointerId) return;
-    isDragging = false;
-    activePointerId = null;
-
-    const h = getSheetHeight();
-    const rawPx = baseTranslatePx + (e.clientY - startY);
-
-    // Compute release velocity (px/s)
-    let velocityPxPerSec = 0;
-    if (history.length >= 2) {
-      const first = history[0];
-      const last = history[history.length - 1];
-      const dt = Math.max(8, last.t - first.t);
-      velocityPxPerSec = ((last.y - first.y) / dt) * 1000;
-    }
-
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const projectedPx = reduceMotion ? rawPx : rawPx + project(velocityPxPerSec);
-
-    let bestSnap = "mid";
-    let bestDist = Infinity;
-    for (const [name, ratio] of Object.entries(DETENTS)) {
-      const targetPx = ratio * h;
-      const d = Math.abs(projectedPx - targetPx);
-      if (d < bestDist) {
-        bestDist = d;
-        bestSnap = name;
-      }
-    }
-
-    snapTo(bestSnap);
-  }
-
-  handleEl.addEventListener("pointerup", finishDrag);
-  handleEl.addEventListener("pointercancel", finishDrag);
-
-  // Tap grabber cycles mid <-> expanded for accessibility
-  handleEl.addEventListener("click", () => {
-    if (!isMobileViewport()) return;
-    if (Math.abs(history.at(-1)?.y - startY || 0) > 6) return;
-    snapTo(currentSnap === "expanded" ? "mid" : "expanded");
+  handle.addEventListener("pointerup", (event) => {
+    if (event.pointerId !== drag?.id) return;
+    const sample = drag.samples[0];
+    const dt = event.timeStamp - sample?.time;
+    const speed = !reduceMotion.matches && dt < 120 ? (event.clientY - sample.y) / Math.max(16, dt) : 0;
+    const target = drag.base + event.clientY - drag.y + speed * 170;
+    const distance = key => Math.abs(drag.stops[key] - target);
+    const nearest = Object.keys(drag.stops).sort((a, b) => distance(a) - distance(b))[0];
+    snapTo(moved ? nearest : snap, moved && nearest !== snap);
   });
-
-  window.addEventListener("resize", () => {
-    if (!isMobileViewport()) {
-      sheetEl.style.transform = "";
-    } else {
-      snapTo(currentSnap);
-    }
+  handle.addEventListener("lostpointercapture", () => { if (drag) snapTo(snap); });
+  handle.addEventListener("click", event => {
+    if (event.detail && moved) return;
+    snapTo(snap === "expanded" ? "collapsed" : snap === "collapsed" ? "mid" : "expanded");
   });
-
+  window.addEventListener("resize", () => snapTo(snap));
   snapTo("mid");
   return { snapTo };
 }

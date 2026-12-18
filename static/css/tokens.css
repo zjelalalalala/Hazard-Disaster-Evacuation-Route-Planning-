@@ -1,46 +1,30 @@
-/* ==========================================================================
-   60-30-10 Design Tokens — Linear + Apple Maps + Vercel Craft Benchmark
-   - 60% Dominant Ground: Cool Cartographic Stone (#EEF0F4, C=0.006, H=258)
-   - 30% Secondary Structure: Pure Surface (#FFFFFF) + Graphite Rail/Ink (#16181D)
-   - 10% Focused Signal: Signal Cobalt (#0B57D0, strictly primary CTA + active route)
-   ========================================================================== */
-
+/* Light surfaces and status colors are independent of the lime action color. */
 :root {
-  color-scheme: light dark;
-
-  /* 60% Dominant Neutral Ground (Blue-tinted cool cartographic stone, R < G < B) */
-  --color-canvas: #eaedf2;
-  --map-canvas-bg: #e4e8ef;
-
-  /* 30% Secondary Structural Surfaces & Graphite Ramp */
-  --color-surface: #ffffff;
-  --color-surface-panel: #f4f6f9;
-  --color-surface-hover: #eaeef4;
-  --color-rail: #16181d;
-  --color-rail-surface: #20232a;
-  --color-rail-ink: #f2f4f8;
-  --color-rail-muted: #bec6d4;
-
-  /* Three Text Roles on Light (APCA |Lc| 104 / 87 / 76, WCAG >= 5.2:1) */
-  --color-ink: #16181d;
-  --color-ink-muted: #4a5362;
-  --color-ink-subtle: #5c6677;
-
-  /* Hairlines (Single depth cue for in-flow surfaces) */
-  --color-border: #dde2ea;
-  --color-border-strong: #c2cad6;
-
-  /* 10% Signal Accent — Reserved strictly for Primary Action, Selection & Route */
-  --color-primary: #0b57d0;
-  --color-primary-hover: #0846ab;
+  color-scheme: light;
+  --color-canvas: #f1eee9;
+  --map-canvas-bg: #f8f5f6;
+  --color-surface: #fff;
+  --color-surface-panel: #f1eee9;
+  --color-surface-hover: #e6e3dd;
+  --color-rail: var(--color-surface);
+  --color-rail-surface: var(--color-surface-panel);
+  --color-rail-ink: var(--color-ink);
+  --color-rail-muted: var(--color-ink-muted);
+  --color-ink: #171717;
+  --color-ink-muted: #53514f;
+  --color-ink-subtle: #625f5b;
+  --color-border: #e5e2de;
+  --color-border-strong: #bcb9b4;
+  --color-primary: #1559c4;
+  --color-primary-hover: #1147a5;
   --color-primary-tint: #eef4fe;
   --color-primary-border: #bfd6fb;
-  --color-on-primary: #ffffff;
+  --color-on-primary: #fff;
+  --action: #b9ee1a;
+  --action-hover: #abe000;
+  --color-route: #2162e9;
+  --color-route-halo: #fff;
 
-  --color-route: #0b57d0;
-  --color-route-halo: #ffffff;
-
-  /* Calibrated Status Hues (Muted C ~0.11-0.15, never neon stock green/red) */
   --color-passable: #1e6b43;
   --color-passable-tint: #edf6f1;
   --color-passable-border: #bce0cc;
@@ -54,8 +38,8 @@
   --color-unknown-tint: #faf5eb;
   --color-unknown-border: #e9d7b3;
 
-  /* Apple-Maps Floating Translucent Chrome + 3-Layer Natural Shadow (Tip 7) */
-  --chrome-bg: rgba(255, 255, 255, 0.88);
+  /* Elevation for controls and the sheet */
+  --chrome-bg: var(--color-surface);
   --chrome-border: rgba(22, 24, 29, 0.08);
   --shadow-floating:
     0 0 0 1px rgba(22, 24, 29, 0.06),
@@ -67,7 +51,7 @@
     0 -16px 28px -6px rgba(22, 24, 29, 0.12);
   --focus-ring: 0 0 0 2px rgba(11, 87, 208, 0.28);
 
-  /* Typography — Max 5 Sizes, Weights 400/500 (600 rare display figure only) */
+  /* Shared type scale */
   --font-sans: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
@@ -78,12 +62,12 @@
   --text-caption: 0.75rem;   /* 12px */
   --text-figure: 1.75rem;    /* 28px */
 
-  /* Radii — Nested Math (Outer 10 - Padding 4 = Inner 6) */
+  /* Shared corner radii */
   --radius-2xs: 3px;
-  --radius-xs: 6px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-xs: 10px;
+  --radius-sm: 14px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
   --radius-pill: 999px;
 
   /* Strict 4px Spacing Scale */
@@ -96,7 +80,7 @@
   --space-8: 32px;
   --space-10: 40px;
 
-  --header-height: 52px;
+  --header-height: 68px;
 
   /* Motion Curves */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -104,41 +88,30 @@
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Optional Graphite Dark Mode (True Neutral Graphite, Chroma Reduced 25% per Tip 16) */
 [data-theme="dark"] {
-  --color-canvas: #131417;
-  --map-canvas-bg: #15171b;
-
-  --color-surface: #1b1d21;
-  --color-surface-panel: #23262c;
-  --color-surface-hover: #2b2f37;
-  --color-rail: #0f1013;
-  --color-rail-surface: #1b1d21;
-  --color-rail-ink: #ededf0;
-  --color-rail-muted: #b8c0cc;
-
-  --color-ink: #ededf0;
-  --color-ink-muted: #b0b7c3;
-  --color-ink-subtle: #9ca4b2;
-
-  --color-border: #2a2d35;
-  --color-border-strong: #3b404b;
-
-  /* Accent chroma lowered ~25% on dark so it never buzzes */
-  --color-primary: #3b82f6;
-  --color-primary-hover: #60a5fa;
-  --color-primary-tint: #19263c;
-  --color-primary-border: #284475;
-  --color-on-primary: #ffffff;
-
-  --color-route: #3b82f6;
-  --color-route-halo: #131417;
-
+  color-scheme: dark;
+  --color-canvas: #101010;
+  --map-canvas-bg: #1c2439;
+  --color-surface: #212121;
+  --color-surface-panel: #2a2a2a;
+  --color-surface-hover: #363636;
+  --color-ink: #fff;
+  --color-ink-muted: #c7c4be;
+  --color-ink-subtle: #b4b1ab;
+  --color-border: #393939;
+  --color-border-strong: #575757;
+  --color-primary: #95bcff;
+  --color-primary-hover: #b4cfff;
+  --color-primary-tint: #202942;
+  --color-primary-border: #365582;
+  --color-on-primary: #111;
+  --color-route: #77acff;
+  --color-route-halo: #14223b;
   --color-passable: #47b878;
   --color-passable-tint: #14291e;
   --color-passable-border: #214d35;
 
-  --color-blocked: #e5645a;
+  --color-blocked: #ff837a;
   --color-blocked-tint: #2d1717;
   --color-blocked-border: #5c2826;
 
@@ -147,7 +120,7 @@
   --color-unknown-tint: #292113;
   --color-unknown-border: #544120;
 
-  --chrome-bg: rgba(27, 29, 33, 0.88);
+
   --chrome-border: rgba(237, 237, 240, 0.08);
   --shadow-floating:
     0 0 0 1px rgba(255, 255, 255, 0.07),

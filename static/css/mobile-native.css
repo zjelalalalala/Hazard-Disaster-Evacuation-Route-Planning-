@@ -106,7 +106,10 @@ button,
     stroke-dashoffset: 0 !important;
     transition: opacity 150ms ease !important;
   }
-  .mobile-sheet,
+  *, *::before, *::after {
+    transition-duration: 0s !important;
+    animation: none !important;
+  }
   .toast-card {
     transition: opacity 180ms ease !important;
     transform: none !important;

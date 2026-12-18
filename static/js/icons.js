@@ -5,11 +5,12 @@
 const SVG_ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 
 export const PATHS = {
-  flooding: '<path d="M2 15c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M2 19.5c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M12 3v7"/><path d="m8.5 7.5 3.5 3.5 3.5-3.5"/>',
-  typhoon: '<path d="M12 12a3 3 0 1 0 0-6 9 9 0 0 0-9 9c0 3.5 2.5 6 6 6"/><path d="M12 12a3 3 0 1 0 0 6 9 9 0 0 0 9-9c0-3.5-2.5-6-6-6"/>',
-  earthquake: '<path d="M2 12h4l2.5-6 4 12 3-8 2.5 2H22"/>',
-  landslide: '<path d="M3 20h18L13 5 3 20Z"/><circle cx="18.5" cy="10.5" r="1.5"/><circle cx="16.5" cy="6.5" r="1"/>',
-  volcanic_eruption: '<path d="m4 20 5-9h6l5 9H4Z"/><path d="M9.5 11c0-2.5-2-4-2-6"/><path d="M12 11V3"/><path d="M14.5 11c0-2.5 2-4 2-6"/>',
+  flooding: '<path d="m4 10 8-7 8 7M6 8.5v4M18 8.5v4M10.5 13v-3h3v3M2 16q2.5-2 5 0t5 0 5 0 5 0M2 20q2.5-2 5 0t5 0 5 0 5 0"/>',
+  typhoon: '<circle cx="12" cy="12" r="2.5"/><path d="M16 2C9 2 5 6.5 5 12a7 7 0 0 0 12 5M8 22c7 0 11-4.5 11-10A7 7 0 0 0 7 7"/>',
+  earthquake: '<path d="M2 12h4l2.5-7 4 14 3-10 2 6 1.5-3h3"/>',
+  landslide: '<path d="M3 20V5h5l4 8 6 7H3Z"/><circle cx="15" cy="6" r="1.6"/><circle cx="19.5" cy="12.5" r="2"/>',
+  volcanic_eruption: '<path d="m2 20 7-10h6l7 10H2ZM9 10l2 4 2-2 2 2M12 6V2M8 7 5 4M16 7l3-3"/>',
+  advisory: '<path d="M3 9h5l10-5v15L8 14H3zM8 9v5m-3 0 2 6h3l-2-6m13-5v5"/>',
   shelter: '<path d="M12 3 4 7v6c0 5 3.5 7.8 8 9 4.5-1.2 8-4 8-9V7l-8-4Z"/><path d="m9 12 3-2.5 3 2.5"/><path d="M10 11.5V15h4v-3.5"/>',
   startPin: '<path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10Z"/><circle cx="12" cy="11" r="2.2"/>',
   pinDrop: '<path d="M12 20s-5.5-4.8-5.5-9.2a5.5 5.5 0 1 1 11 0C17.5 15.2 12 20 12 20Z"/><path d="M12 8.5v4.5"/><path d="M9.75 10.75h4.5"/><path d="M7 22h10"/>',

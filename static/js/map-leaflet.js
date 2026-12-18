@@ -15,14 +15,47 @@ export function createLeafletMap(containerEl, options = {}) {
 
   let map = null;
   let layerGroup = null;
-  let initialized = false;
   let networkBounds = null;
   let lastFocusSignature = "";
+  let routeBounds = null;
+  const panel = document.getElementById("planner-sheet");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+  function frameView(overview = false) {
+    if (!map || !networkBounds || containerEl.hidden) return;
+    map.invalidateSize({ pan: false });
+    const phone = panel && matchMedia("(max-width: 739px)").matches;
+    const left = panel && !phone ? panel.getBoundingClientRect().right : 0;
+    const bottom = phone ? parseFloat(panel.parentElement.style.getPropertyValue("--sheet-visible")) : 0;
+    const narrow = map.getSize().x - left < 600;
+    const bounds = overview || !routeBounds ? networkBounds : routeBounds;
+    const isRoute = bounds === routeBounds;
+    const pad = isRoute ? (narrow ? 84 : 126) : 48;
+    const top = panel ? (phone && !isRoute ? 64 : 110) : 32;
+    const fit = {
+      paddingTopLeft: [left + pad, top],
+      paddingBottomRight: [pad + (panel ? 30 : 0), bottom + (panel ? (isRoute ? 112 : 76) : 32)],
+      maxZoom: panel ? 17 : 16, animate: !reduced.matches && !!lastFocusSignature
+    };
+    if (phone && panel.dataset.snap === "expanded") return;
+    if (phone && map.getSize().y - bottom < 290) {
+      fit.paddingTopLeft[1] = 78;
+      fit.paddingBottomRight[1] = bottom + 84;
+    }
+    if (panel && !overview && !routeBounds) {
+      // Open at neighborhood scale on the northern corridor. Reset shows all roads.
+      const center = networkBounds.getCenter();
+      center.lat += (networkBounds.getNorth() - center.lat) * (phone ? .87 : .64);
+      map.fitBounds([center, center], { ...fit, maxZoom: phone ? 15.5 : left && map.getSize().x < 1350 ? 15 : 16 });
+    } else {
+      map.fitBounds(bounds, fit);
+    }
+  }
 
   function ensureInit() {
-    if (initialized) return Boolean(map);
-    initialized = true;
+    if (map) return true;
     if (typeof window.L === "undefined") {
+      if (options.onOffline) { options.onOffline(); return false; }
       containerEl.innerHTML = `
         <div style="display:flex;height:100%;align-items:center;justify-content:center;padding:24px;">
           <div class="card" style="max-width:380px;">
@@ -40,13 +73,29 @@ export function createLeafletMap(containerEl, options = {}) {
       center: STACRUZ_CENTER,
       zoom: DEFAULT_ZOOM,
       zoomControl: Boolean(options.showZoomControl),
+      zoomSnap: .5,
+      zoomAnimation: !reduced.matches,
+      fadeAnimation: !reduced.matches,
+      inertia: !reduced.matches,
       attributionControl: true
     });
 
-    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    const tiles = window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
+
+    let loaded = 0;
+    tiles.on("loading", () => { loaded = 0; });
+    tiles.on("tileload", () => loaded++);
+    tiles.on("load", () => {
+      if (!loaded && !containerEl.hidden && ![...containerEl.querySelectorAll(".leaflet-tile")].some(tile => tile.naturalWidth > 0)) options.onOffline?.();
+    });
+    if (panel) {
+      panel.addEventListener("snap", () => frameView());
+      map.on("dragstart", () => options.onPan?.());
+      map.on("zoomend", () => containerEl.classList.toggle("wide-area", map.getZoom() < 15));
+    }
 
     layerGroup = window.L.layerGroup().addTo(map);
 
@@ -136,10 +185,10 @@ export function createLeafletMap(containerEl, options = {}) {
       const status = road.status || "unknown";
       const style =
         status === "passable"
-          ? { color: "#1e6b43", weight: 3.5, opacity: 0.88, lineCap: "round", lineJoin: "round" }
+          ? { className: "street-passable", weight: 3.5, opacity: 0.88, lineCap: "round", lineJoin: "round" }
           : status === "blocked"
-          ? { color: "#b42318", weight: 3.25, dashArray: "9, 7", opacity: 0.9, lineCap: "round" }
-          : { color: "#7d8797", weight: 2.25, opacity: 0.72, lineCap: "round" };
+          ? { className: "street-blocked", weight: 3.25, dashArray: "9, 7", opacity: 0.9, lineCap: "round" }
+          : { className: "street-unknown", weight: 2.25, opacity: 0.72, lineCap: "round" };
 
       const poly = window.L.polyline(latlngs, style).addTo(layerGroup);
       poly.bindTooltip(
@@ -208,6 +257,7 @@ export function createLeafletMap(containerEl, options = {}) {
 
     if (stitchedRoutePts.length >= 2) {
       window.L.polyline(stitchedRoutePts, {
+        interactive: false,
         color: "#ffffff",
         weight: 10,
         opacity: 0.96,
@@ -215,8 +265,9 @@ export function createLeafletMap(containerEl, options = {}) {
         lineJoin: "round"
       }).addTo(layerGroup);
       window.L.polyline(stitchedRoutePts, {
-        color: "#0b57d0",
-        weight: 5.5,
+        interactive: false,
+        color: "#296eff",
+        weight: 6,
         opacity: 1,
         lineCap: "round",
         lineJoin: "round"
@@ -240,37 +291,14 @@ export function createLeafletMap(containerEl, options = {}) {
       const isRec = recommendedId === id;
       const onRoute = activeNodeSet.has(id);
 
-      let markerHtml = "";
-      let iconSize = [14, 14];
-      if (loc.type === "center") {
-        const opStatus = loc.operational_status || "open";
-        const unavailable = opStatus === "full" || opStatus === "closed" || loc.is_evacuation_center === false;
-        const bg = isRec ? "#0b57d0" : unavailable ? "#5c6677" : "#1e6b43";
-        iconSize = isRec ? [30, 30] : [22, 22];
-        markerHtml = `
-          <div style="width:${iconSize[0]}px;height:${iconSize[1]}px;display:flex;align-items:center;justify-content:center;position:relative;opacity:${unavailable && !isRec ? "0.78" : "1"};">
-            ${isRec ? `<span style="position:absolute;inset:0;border-radius:50%;background:rgba(11,87,208,0.2);"></span>` : ""}
-            <span style="width:20px;height:20px;border-radius:6px;background:${bg};border:2px solid #ffffff;box-shadow:0 1px 4px rgba(22,24,29,0.3);display:flex;align-items:center;justify-content:center;position:relative;">
-              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M1.5 6L6 2l4.5 4M3 5.5v4.5h6V5.5"/>
-              </svg>
-            </span>
-          </div>`;
-      } else if (loc.type === "start") {
-        const bg = isStart ? "#0b57d0" : "#16181d";
-        iconSize = isStart ? [28, 28] : [18, 18];
-        markerHtml = `
-          <div style="width:${iconSize[0]}px;height:${iconSize[1]}px;display:flex;align-items:center;justify-content:center;position:relative;">
-            ${isStart ? `<span style="position:absolute;inset:0;border-radius:50%;background:rgba(11,87,208,0.2);"></span>` : ""}
-            <span style="width:17px;height:17px;border-radius:50%;background:${bg};border:2px solid #ffffff;box-shadow:0 1px 4px rgba(22,24,29,0.3);display:flex;align-items:center;justify-content:center;position:relative;">
-              <span style="width:5px;height:5px;border-radius:50%;background:#ffffff;"></span>
-            </span>
-          </div>`;
-      } else {
-        const ringColor = onRoute ? "#0b57d0" : "#5c6677";
-        iconSize = [12, 12];
-        markerHtml = `<div style="width:12px;height:12px;border-radius:50%;background:#ffffff;border:2.5px solid ${ringColor};box-shadow:0 1px 3px rgba(22,24,29,0.2);"></div>`;
-      }
+      const center = loc.type === "center";
+      const unavailable = ["closed", "full"].includes(loc.operational_status) || loc.is_evacuation_center === false;
+      const size = isStart || isRec ? 34 : center ? 28 : loc.type === "start" ? 20 : 13;
+      const iconSize = [size, size];
+      const kind = isStart ? "origin" : isRec ? "destination" : center ? "center" : loc.type;
+      const markerHtml = `<span class="street-pin pin-${kind} ${unavailable && center ? "unavailable" : ""} ${onRoute ? "on-route" : ""}">
+        ${center ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 11 12 2l10 9h-3v10h-5v-7h-4v7H5V11Z"/></svg>' : ""}
+      </span>`;
 
       const divIcon = window.L.divIcon({
         className: "leaflet-div-marker",
@@ -281,15 +309,18 @@ export function createLeafletMap(containerEl, options = {}) {
 
       const marker = window.L.marker([Number(loc.latitude), Number(loc.longitude)], {
         icon: divIcon,
+        title: loc.name,
         zIndexOffset: isRec || isStart ? 600 : loc.type === "center" ? 300 : 0
       }).addTo(layerGroup);
 
+      marker.getElement()?.setAttribute("aria-label", loc.name);
       if (isStart || isRec) {
         const goTop = isStart ? startIsNorthOfRec : !startIsNorthOfRec;
-        marker.bindTooltip(escapeHtml(loc.name), {
+        marker.bindTooltip(`<small>${isStart ? "Starting point" : "Evacuation center"}</small>${escapeHtml(loc.name)}`, {
+          opacity: 1,
           permanent: true,
           direction: goTop ? "top" : "bottom",
-          offset: [0, goTop ? -13 : 13],
+          offset: [0, goTop ? -21 : 21],
           className: "leaflet-pin-label"
         });
       } else {
@@ -391,23 +422,14 @@ export function createLeafletMap(containerEl, options = {}) {
     const focusSig = options.onPickLatLng
       ? "admin-picker-initial"
       : `${selectedStartId || ""}:${recommendedId}:${stitchedRoutePts.length}`;
-    setTimeout(() => {
-      if (!map) return;
-      map.invalidateSize();
-      if (focusSig !== lastFocusSignature) {
-        lastFocusSignature = focusSig;
-        const isMobile = window.matchMedia("(max-width: 899px)").matches;
-        const fitOpts = isMobile
-          ? { paddingTopLeft: [28, 48], paddingBottomRight: [28, 32], maxZoom: 16 }
-          : { paddingTopLeft: [56, 76], paddingBottomRight: [56, 56], maxZoom: 16 };
-        if (stitchedRoutePts.length >= 2) {
-          const rBounds = window.L.latLngBounds(stitchedRoutePts);
-          map.fitBounds(rBounds, fitOpts);
-        } else if (networkBounds) {
-          map.fitBounds(networkBounds, { padding: [32, 32] });
-        }
-      }
-    }, 45);
+    routeBounds = stitchedRoutePts.length >= 2 ? window.L.latLngBounds(stitchedRoutePts)
+      : startObj ? window.L.latLngBounds([[startObj.latitude, startObj.longitude]]) : null;
+    map.invalidateSize();
+    if (focusSig !== lastFocusSignature) {
+      frameView();
+      lastFocusSignature = focusSig;
+    }
+    containerEl.classList.toggle("wide-area", map.getZoom() < 15);
 
     return { missingCoordsCount };
   }
@@ -423,7 +445,7 @@ export function createLeafletMap(containerEl, options = {}) {
     zoomOut: () => map && map.zoomOut(),
     resetView: () => {
       if (!map) return;
-      if (networkBounds) map.fitBounds(networkBounds, { padding: [32, 32] });
+      if (networkBounds) frameView(true);
       else map.setView(STACRUZ_CENTER, DEFAULT_ZOOM);
     }
   };

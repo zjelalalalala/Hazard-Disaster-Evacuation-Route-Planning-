@@ -53,7 +53,7 @@ export async function initPlannerPage() {
 
   const startSelect = document.getElementById("start-location-select");
   const scenarioGrid = document.getElementById("scenario-selector-grid");
-  const calcBtn = document.getElementById("find-route-btn");
+  const form = document.getElementById("route-planner-form");
   const calcBtnLabel = document.getElementById("find-route-btn-label");
   const resultsEl = document.getElementById("route-results-region");
   const sampleBanner = document.getElementById("sample-data-strip");
@@ -68,6 +68,7 @@ export async function initPlannerPage() {
   const sheetSummaryEl = document.getElementById("sheet-snap-summary");
 
   const sheetCtrl = initMobileBottomSheet(sheetEl, sheetHandleEl);
+  sheetEl.addEventListener("snap", () => { popoverEl.hidden = true; });
 
   const svgMap = createSchematicMap(svgEl, {
     enableWheelZoom: true,
@@ -77,35 +78,46 @@ export async function initPlannerPage() {
 
   const leafletMap = createLeafletMap(leafletLayer, {
     onSelectEdge: (road, a, b) => openEdgePopover(popoverEl, road, a, b, store.get().selectedScenario, null),
-    onSelectVertex: (loc) => {
-      if (loc.type === "start") {
-        store.set({ selectedStartId: Number(loc.location_id) });
-        startSelect.value = String(loc.location_id);
-        refreshRoute();
-      } else {
-        openVertexPopover(popoverEl, loc, store, refreshRoute, null);
-      }
+    onSelectVertex: (loc) => openVertexPopover(popoverEl, loc, store, refreshRoute, null),
+    onPan: () => {
+      if (sheetEl.dataset.snap === "mid") sheetCtrl.snapTo("collapsed", false);
+    },
+    onOffline: () => {
+      if (store.get().mapMode !== "leaflet") return;
+      setMapView("svg");
+      toast.warning("Street map unavailable", { description: "Showing the schematic road network." });
     }
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") popoverEl.hidden = true;
+  });
   document.addEventListener("click", (e) => {
-    if (popoverEl && !popoverEl.hidden && !e.target.closest("#map-inspect-popover, [data-edge-id], [data-vertex-id]")) {
+    if (popoverEl && !popoverEl.hidden && !e.target.closest("#map-inspect-popover, [data-edge-id], [data-vertex-id], .leaflet-interactive")) {
       popoverEl.hidden = true;
     }
   });
 
+  function setMapView(mode) {
+    store.set({ mapMode: mode });
+    popoverEl.hidden = true;
+    document.querySelectorAll("[data-map-view]").forEach((btn) => {
+      const active = btn.dataset.mapView === mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    svgLayer.hidden = mode !== "svg";
+    leafletLayer.hidden = mode !== "leaflet";
+    if (store.get().locations.length) syncMaps(store.get(), svgMap, leafletMap);
+  }
+
   document.querySelectorAll("[data-map-view]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const mode = btn.dataset.mapView;
-      store.set({ mapMode: mode });
-      document.querySelectorAll("[data-map-view]").forEach((b) => {
-        const active = b.dataset.mapView === mode;
-        b.classList.toggle("is-active", active);
-        b.setAttribute("aria-selected", active ? "true" : "false");
-      });
-      svgLayer.hidden = mode !== "svg";
-      leafletLayer.hidden = mode !== "leaflet";
-      syncMaps(store.get(), svgMap, leafletMap);
+      setMapView(btn.dataset.mapView);
+      document.getElementById("layers-dialog").close();
+      const url = new URL(location.href);
+      url.searchParams.set("map", btn.dataset.mapView);
+      history.replaceState({}, "", url);
     });
   });
 
@@ -122,18 +134,7 @@ export async function initPlannerPage() {
   const params = new URLSearchParams(window.location.search);
   const initialScenario = params.get("scenario");
   const initialStart = params.get("start");
-  const initialMapView = params.get("map") === "leaflet" ? "leaflet" : "svg";
-
-  if (initialMapView === "leaflet") {
-    store.set({ mapMode: "leaflet" });
-    document.querySelectorAll("[data-map-view]").forEach((b) => {
-      const active = b.dataset.mapView === "leaflet";
-      b.classList.toggle("is-active", active);
-      b.setAttribute("aria-selected", active ? "true" : "false");
-    });
-    svgLayer.hidden = true;
-    leafletLayer.hidden = false;
-  }
+  setMapView(params.get("map") === "svg" ? "svg" : "leaflet");
 
   const scenarios = await api.getScenarios();
   const validScenario = scenarios.includes(initialScenario) ? initialScenario : scenarios[0] || "flooding";
@@ -143,49 +144,84 @@ export async function initPlannerPage() {
     api.getAnnouncements("all")
   ]);
 
-  const startCandidates = graph.locations.filter((l) => l.type === "start");
-  const defaultStartId =
-    startCandidates.find((l) => Number(l.location_id) === Number(initialStart))?.location_id ??
-    startCandidates[0]?.location_id ??
-    graph.locations[0]?.location_id ??
-    1;
-
+  const defaultStart = graph.locations.find((l) =>
+    ["start", "intersection"].includes(l.type) && String(l.location_id) === initialStart
+  );
   store.set({
-    scenarios,
-    selectedScenario: validScenario,
-    selectedStartId: Number(defaultStartId),
-    locations: graph.locations,
-    roads: graph.roads,
-    announcements,
+    scenarios, selectedScenario: validScenario,
+    selectedStartId: defaultStart ? Number(defaultStart.location_id) : null,
+    locations: graph.locations, roads: graph.roads, announcements,
     usingFallbackData: Boolean(graph.usingFallbackData)
   });
 
-  populateStartDropdown(startSelect, graph.locations, defaultStartId);
-  renderScenarioButtons(scenarioGrid, scenarios, validScenario, async (nextScenario) => {
-    popoverEl.hidden = true;
-    const nextGraph = await api.getGraph(nextScenario);
-    store.set({
-      selectedScenario: nextScenario,
-      locations: nextGraph.locations,
-      roads: nextGraph.roads
+  const originDialog = document.getElementById("origin-dialog");
+  const originFilter = document.getElementById("origin-filter");
+  const options = document.getElementById("origin-options");
+  const shortcuts = document.getElementById("quick-locations");
+  const candidates = () => store.get().locations.filter((l) => ["start", "intersection"].includes(l.type));
+  function showLocations() {
+    const query = originFilter.value.trim().toLowerCase();
+    const matches = candidates().filter((l) => l.name.toLowerCase().includes(query));
+    options.innerHTML = locationRows(matches) || "<p>No matching locations. Try another name.</p>";
+  }
+  startSelect.disabled = false;
+  startSelect.addEventListener("click", () => {
+    originFilter.value = "";
+    showLocations();
+    originDialog.showModal();
+    options.scrollTop = 0;
+  });
+  originFilter.addEventListener("input", showLocations);
+  for (const list of [options, shortcuts]) {
+    list.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-origin]");
+      if (!button) return;
+      originDialog.close();
+      store.set({ selectedStartId: Number(button.dataset.origin) });
+      startSelect.focus({ preventScroll: true });
+      refreshRoute();
     });
-    renderScenarioButtons(scenarioGrid, scenarios, nextScenario, null, true);
-    updateScenarioContext(store.get(), sampleBanner, advisoryStrip, mapScenarioLabel);
+  }
+
+  let scenarioRequest = 0;
+  let routeRequest = 0;
+  renderScenarioButtons(scenarioGrid, scenarios, validScenario);
+  scenarioGrid.addEventListener("click", async (event) => {
+    const next = event.target.closest("[data-scenario]")?.dataset.scenario;
+    if (!next) return;
+    const token = ++scenarioRequest;
+    popoverEl.hidden = true;
+    const nextGraph = await api.getGraph(next);
+    if (token !== scenarioRequest) return;
+    store.set({
+      selectedScenario: next, locations: nextGraph.locations, roads: nextGraph.roads,
+      usingFallbackData: Boolean(nextGraph.usingFallbackData)
+    });
+    for (const button of scenarioGrid.children) {
+      const active = button.dataset.scenario === next;
+      button.classList.toggle("is-selected", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
     await refreshRoute();
   });
 
-  startSelect.addEventListener("change", () => {
-    store.set({ selectedStartId: Number(startSelect.value) });
-    refreshRoute();
-  });
-
-  calcBtn.addEventListener("click", (e) => {
-    e.preventDefault();
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!store.get().selectedStartId) return startSelect.click();
     refreshRoute({ expandMobileSheet: true });
   });
 
-  updateScenarioContext(store.get(), sampleBanner, advisoryStrip, mapScenarioLabel);
   await refreshRoute();
+
+  function revealResult() {
+    const scroll = sheetEl.querySelector(".planner-rail-scroll");
+    sheetCtrl.snapTo("expanded");
+    resultsEl.focus({ preventScroll: true });
+    scroll.scrollTo({
+      top: scroll.scrollTop + resultsEl.getBoundingClientRect().top - scroll.getBoundingClientRect().top,
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"
+    });
+  }
 
   function handleSelectPreview(previewCandidate) {
     const cur = store.get();
@@ -197,11 +233,34 @@ export async function initPlannerPage() {
     });
     renderResultsRegion(resultsEl, store.get(), handleSelectPreview);
     syncMaps(store.get(), svgMap, leafletMap);
+    updateMobileSheetSummary(sheetSummaryEl, store.get());
+    revealResult();
   }
 
   async function refreshRoute(opts = {}) {
     const { selectedStartId, selectedScenario } = store.get();
-    if (!selectedStartId) return;
+    const request = ++routeRequest;
+    const state = store.get();
+    updateScenarioContext(state, sampleBanner, advisoryStrip, mapScenarioLabel);
+    const origin = candidates().find(l => Number(l.location_id) === selectedStartId);
+    document.getElementById("origin-name").textContent = origin?.name || "Where are you starting?";
+    const hadOrigin = sheetEl.dataset.hasOrigin === "true";
+    sheetEl.dataset.hasOrigin = String(Boolean(origin));
+    shortcuts.innerHTML = origin ? "" : locationRows(candidates().filter(l => l.type === "start").slice(0, 2));
+    if ((hadOrigin !== Boolean(origin) && sheetEl.dataset.snap === "mid") || sheetEl.dataset.snap === "collapsed") {
+      sheetCtrl.snapTo("mid");
+    }
+    if (!origin) {
+      if (!candidates().length) {
+        startSelect.disabled = true;
+        document.getElementById("origin-name").textContent = "No starting locations available";
+        document.getElementById("find-route-btn").disabled = true;
+      }
+      syncMaps(state, svgMap, leafletMap);
+      return;
+    }
+    resultsEl.replaceChildren();
+    store.set({ routeState: { kind: "calculating" } });
 
     const url = new URL(window.location.href);
     url.searchParams.set("scenario", selectedScenario);
@@ -209,11 +268,12 @@ export async function initPlannerPage() {
     window.history.replaceState({}, "", url.toString());
 
     const calcIndicatorTimer = setTimeout(() => {
-      if (calcBtnLabel) calcBtnLabel.textContent = "Calculating…";
+      if (request === routeRequest) calcBtnLabel.textContent = "Calculating…";
     }, 180);
 
     try {
       const routeRes = await api.calculateRoute(selectedStartId, selectedScenario);
+      if (request !== routeRequest) return;
       if (routeRes.status === "ok" && routeRes.recommended_center) {
         store.set({
           routeState: {
@@ -231,6 +291,7 @@ export async function initPlannerPage() {
         });
       }
     } catch (err) {
+      if (request !== routeRequest) return;
       store.set({
         routeState: {
           kind: "error",
@@ -239,7 +300,7 @@ export async function initPlannerPage() {
       });
     } finally {
       clearTimeout(calcIndicatorTimer);
-      if (calcBtnLabel) calcBtnLabel.textContent = "Find nearest center";
+      if (request === routeRequest) calcBtnLabel.textContent = "Find nearest center";
     }
 
     const st = store.get();
@@ -247,34 +308,22 @@ export async function initPlannerPage() {
     updateMobileSheetSummary(sheetSummaryEl, st);
     syncMaps(st, svgMap, leafletMap);
     if (opts.expandMobileSheet) {
-      sheetCtrl?.snapTo("expanded");
+      revealResult();
     }
   }
 }
 
-function populateStartDropdown(selectEl, locations, selectedId) {
-  if (!selectEl) return;
-  const starts = locations.filter((l) => l.type === "start");
-  const intersections = locations.filter((l) => l.type === "intersection");
-
-  const renderOpts = (items) =>
-    items
-      .map(
-        (l) =>
-          `<option value="${l.location_id}" ${Number(l.location_id) === Number(selectedId) ? "selected" : ""}>${escapeHtml(l.name)}</option>`
-      )
-      .join("");
-
-  selectEl.innerHTML = `
-    ${starts.length ? `<optgroup label="Starting landmarks">${renderOpts(starts)}</optgroup>` : ""}
-    ${intersections.length ? `<optgroup label="Intersections">${renderOpts(intersections)}</optgroup>` : ""}
-  `;
+function locationRows(items) {
+  return items.map(l => {
+    const [name, street] = l.name.split(" – ");
+    return `<button type="button" class="place-row" data-origin="${Number(l.location_id)}">
+      ${icon("startPin", 23)}
+      <span>${escapeHtml(name)}<small>${escapeHtml(street || (l.type === "start" ? "Starting landmark" : "Intersection"))}</small></span>
+    </button>`;
+  }).join("");
 }
 
-let savedScenarioHandler = null;
-function renderScenarioButtons(container, scenarios, selectedScenario, onSelect, reuseHandler = false) {
-  if (!container) return;
-  if (!reuseHandler && onSelect) savedScenarioHandler = onSelect;
+function renderScenarioButtons(container, scenarios, selectedScenario) {
   container.innerHTML = scenarios
     .map((sc) => {
       const meta = SCENARIO_META[sc] || { label: sc, icon: "warning" };
@@ -282,25 +331,18 @@ function renderScenarioButtons(container, scenarios, selectedScenario, onSelect,
       return `
         <button type="button" class="scenario-btn ${isSelected ? "is-selected" : ""}"
                 data-scenario="${escapeHtml(sc)}" aria-pressed="${isSelected ? "true" : "false"}">
-          ${icon(meta.icon, 15)}
+          ${icon(meta.icon, 32, "scenario-icon")}
+          ${icon("passable", 18, "scenario-check")}
           <span>${escapeHtml(meta.label)}</span>
         </button>
       `;
     })
     .join("");
 
-  container.querySelectorAll("[data-scenario]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const next = btn.dataset.scenario;
-      if (next !== selectedScenario && savedScenarioHandler) {
-        savedScenarioHandler(next);
-      }
-    });
-  });
 }
 
 function updateScenarioContext(state, sampleBanner, advisoryStrip, mapScenarioLabel) {
-  const hasSample = state.locations.some((l) => Number(l.is_sample) === 1);
+  const hasSample = state.usingFallbackData || state.locations.some((l) => Number(l.is_sample) === 1);
   if (sampleBanner) {
     sampleBanner.hidden = !hasSample;
   }
@@ -322,13 +364,11 @@ function updateScenarioContext(state, sampleBanner, advisoryStrip, mapScenarioLa
     if (matching) {
       advisoryStrip.hidden = false;
       advisoryStrip.innerHTML = `
-        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;">
-          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;">
-            ${escapeHtml(matching.title)}
-          </span>
-          <a href="/announcements?scenario=${encodeURIComponent(matching.scenario)}" style="white-space:nowrap;flex-shrink:0;font-weight:500;">Read</a>
-        </div>
-      `;
+        <a href="/announcements?scenario=${encodeURIComponent(matching.scenario)}">
+          ${icon("advisory", 24)}
+          <span>${escapeHtml(matching.title)}</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </a>`;
     } else {
       advisoryStrip.hidden = true;
     }
@@ -341,7 +381,7 @@ function syncMaps(state, svgMap, leafletMap) {
       ? state.routeState.activePreview || state.routeState.result.recommended_center
       : null;
 
-  svgMap?.render({
+  if (state.mapMode === "svg") svgMap?.render({
     locations: state.locations,
     roads: state.roads,
     selectedStartId: state.selectedStartId,
@@ -367,7 +407,7 @@ function syncMaps(state, svgMap, leafletMap) {
 function updateMobileSheetSummary(el, state) {
   if (!el) return;
   if (state.routeState.kind === "routed") {
-    const rec = state.routeState.result.recommended_center;
+    const rec = state.routeState.activePreview || state.routeState.result.recommended_center;
     el.textContent = `${rec.name} (${formatDistance(rec.total_distance_m)})`;
   } else if (state.routeState.kind === "no_route") {
     el.textContent = "No reachable evacuation center";
@@ -488,7 +528,7 @@ function renderResultsRegion(container, state, onSelectPreview) {
       </div>
 
       <p class="safety-disclaimer">
-        Uses only verified passable roads; unverified and blocked segments are excluded. Follow on-site Barangay Sta. Cruz DRRMO guidance.
+        Only roads marked passable are included. Follow on-site Barangay Sta. Cruz DRRMO guidance.
       </p>
     </section>
 
@@ -672,8 +712,7 @@ function openVertexPopover(popoverEl, loc, store, refreshRoute, anchorEl) {
   });
   document.getElementById("set-vertex-start-btn")?.addEventListener("click", () => {
     store.set({ selectedStartId: Number(loc.location_id) });
-    const selectEl = document.getElementById("start-location-select");
-    if (selectEl) selectEl.value = String(loc.location_id);
+
     popoverEl.hidden = true;
     refreshRoute();
   });
@@ -681,7 +720,9 @@ function openVertexPopover(popoverEl, loc, store, refreshRoute, anchorEl) {
 
 function positionOriginAwarePopover(popoverEl, anchorEl) {
   const stageRect = popoverEl.parentElement.getBoundingClientRect();
-  let left = 16;
+  const rail = document.getElementById("planner-sheet");
+  const edge = matchMedia("(min-width: 740px)").matches ? rail.getBoundingClientRect().right : 0;
+  let left = Math.max(12, (edge + stageRect.width - 272) / 2);
   let top = 68;
   let origin = "top left";
 
@@ -699,10 +740,12 @@ function positionOriginAwarePopover(popoverEl, anchorEl) {
     }
   }
 
+  left = Math.max(edge + 12, left);
   popoverEl.style.left = `${left}px`;
-  popoverEl.style.top = `${top}px`;
-  popoverEl.style.setProperty("--popover-origin", origin);
   popoverEl.hidden = false;
+  const available = edge ? stageRect.height : rail.getBoundingClientRect().top;
+  popoverEl.style.top = `${Math.max(12, Math.min(top, available - popoverEl.offsetHeight - 20))}px`;
+  popoverEl.style.setProperty("--popover-origin", origin);
   popoverEl.dataset.starting = "true";
   popoverEl.getBoundingClientRect();
   delete popoverEl.dataset.starting;

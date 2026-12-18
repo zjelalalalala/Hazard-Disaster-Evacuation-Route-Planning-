@@ -1,71 +1,23 @@
-/* ==========================================================================
-   70/30 Route Planner Workspace & Dual Map Stage (Apple Maps + Linear)
-   - Zero dotted lines: Passable = solid, Blocked = gapped + X, Unknown = thin solid slate
-   ========================================================================== */
-
-.planner-workspace {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 384px minmax(0, 1fr);
-  min-height: 0;
-  position: relative;
-  overflow: hidden;
-}
-
-.planner-rail {
-  background-color: var(--color-surface);
-  border-right: 1px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  z-index: 20;
-}
-
-.sheet-handle-area {
-  display: none;
-}
-
-.planner-rail-scroll {
-  flex: 1;
-  padding: 14px 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.planner-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.results-container {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-bottom: var(--space-4);
-}
-
 .safety-disclaimer {
   font-size: var(--text-caption);
   color: var(--color-ink-subtle);
   line-height: 1.4;
 }
 
-/* 70% Cartographic Map Stage (60% Dominant Cool Stone Field) */
+/* Full-viewport map with its own stacking context */
 .map-stage {
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 440px;
+  min-height: 0;
+  isolation: isolate;
   background-color: var(--map-canvas-bg);
   overflow: hidden;
 }
 
 .map-canvas-layer {
   position: absolute;
+  z-index: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -77,17 +29,14 @@
 
 .floating-chrome {
   background-color: var(--chrome-bg);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
   box-shadow: var(--shadow-floating);
-  border-radius: var(--radius-md);
+  border-radius: 23px;
 }
 
 .map-toolbar-top {
   position: absolute;
-  top: var(--space-4);
-  left: var(--space-4);
-  right: var(--space-4);
+  top: calc(88px + env(safe-area-inset-top));
+  right: 20px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -123,10 +72,10 @@
 }
 
 .zoom-btn {
-  width: 38px;
-  height: 38px;
+  width: 46px;
+  height: 46px;
   border: none;
-  background: transparent;
+  background: var(--color-surface);
   color: var(--color-ink);
   display: inline-flex;
   align-items: center;
@@ -154,7 +103,7 @@
 .map-legend {
   position: absolute;
   left: var(--space-4);
-  bottom: var(--space-4);
+  bottom: 26px;
   padding: 8px 14px;
   z-index: 450;
   display: inline-flex;
@@ -242,7 +191,7 @@
   opacity: 0.75;
 }
 
-/* 10% Signal Cobalt Shortest Path */
+/* Shortest path */
 .svg-route-halo {
   fill: none;
   stroke: var(--color-route-halo);
@@ -299,11 +248,13 @@
   position: absolute;
   z-index: 500;
   width: min(272px, calc(100% - 24px));
+  max-height: calc(100% - var(--sheet-visible, 0px) - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   padding: 14px 16px;
   border-radius: var(--radius-md);
   background-color: var(--chrome-bg);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
   box-shadow: var(--shadow-floating);
   transform-origin: var(--popover-origin, bottom center);
   opacity: 1;
@@ -375,109 +326,6 @@
   box-shadow: var(--shadow-floating) !important;
 }
 
-/* Mobile Responsive Workspace (<900px) */
-@media (max-width: 899px) {
-  .planner-workspace {
-    display: block;
-  }
-  .map-stage {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-  }
-  .planner-workspace .map-canvas-layer {
-    top: 80px;
-    bottom: 49dvh;
-    height: auto;
-  }
-  .map-legend {
-    top: 50px;
-    bottom: auto;
-    left: var(--space-2);
-    right: auto;
-    padding: 4px 10px;
-    gap: 10px;
-    font-size: var(--text-caption);
-    max-width: calc(100% - 16px);
-  }
-  .map-legend .legend-swatch {
-    width: 13px;
-  }
-  .map-network-summary {
-    display: none;
-  }
-  .map-toolbar-top {
-    top: var(--space-2);
-    left: var(--space-2);
-    right: var(--space-2);
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-  .map-controls-right {
-    flex-direction: row;
-    align-items: center;
-    width: 100%;
-    justify-content: space-between;
-  }
-  .zoom-stack {
-    flex-direction: row;
-  }
-  .zoom-stack .zoom-btn {
-    width: 36px;
-    height: 36px;
-  }
-  .zoom-btn + .zoom-btn {
-    border-top: none;
-    border-left: 1px solid var(--chrome-border);
-  }
-  .mobile-sheet {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 78dvh;
-    max-height: calc(100dvh - 60px);
-    background-color: var(--color-surface);
-    border-top: 1px solid var(--color-border);
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-    box-shadow: var(--shadow-sheet);
-    z-index: 520;
-    transform: translateY(44%);
-    transition: transform 300ms var(--ease-drawer);
-    will-change: transform;
-  }
-  .mobile-sheet.is-dragging {
-    transition: none !important;
-  }
-  .sheet-handle-area {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 10px var(--space-4) 8px;
-    cursor: grab;
-    touch-action: none;
-    border-bottom: 1px solid var(--color-border);
-    flex-shrink: 0;
-  }
-  .sheet-grabber {
-    width: 36px;
-    height: 4px;
-    border-radius: var(--radius-pill);
-    background-color: var(--color-border-strong);
-  }
-  .sheet-snap-summary {
-    font-size: var(--text-caption);
-    font-weight: 500;
-    color: var(--color-ink-muted);
-  }
-  .planner-rail-scroll {
-    padding: var(--space-4);
-    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-  }
-}
-
 @media (hover: hover) and (pointer: fine) {
   .zoom-btn:hover {
     background-color: var(--color-surface-hover);
@@ -485,4 +333,55 @@
   .svg-edge-group:hover .svg-edge-line {
     stroke-width: 4.5px;
   }
+}
+
+/* Color the base tiles only. Symbols, route and road status retain full contrast. */
+.leaflet-tile-pane { filter: saturate(.62) brightness(1.035); }
+.leaflet-container .leaflet-control-attribution { font-size: 10px; background: var(--color-surface); color: var(--color-ink-muted); }
+.leaflet-container .leaflet-control-attribution a { color: var(--color-primary); }
+.street-passable { stroke: var(--color-passable); }
+.street-blocked { stroke: var(--color-blocked); }
+.street-unknown { stroke: var(--color-unknown-stroke); }
+.street-pin {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: white;
+  background: #181818;
+  box-shadow: 0 2px 6px #0003;
+  border: 2px solid white;
+  border-radius: 50%;
+}
+.pin-center, .pin-destination { border-radius: 9px; }
+.pin-center { background: #157454; }
+.pin-center.unavailable { background: #64676d; }
+.pin-start::after, .pin-origin::after {
+  content: "";
+  background: white;
+  border-radius: 50%;
+  width: 35%;
+  height: 35%;
+}
+.pin-intersection { border-color: #677386; background: white; }
+.pin-origin, .pin-destination, .pin-intersection.on-route { background: #286df5; border-color: white; }
+.pin-origin { scale: .76; outline: 9px solid #296eff35; }
+.wide-area .street-pin:not(.pin-origin,.pin-destination) { scale: .66; }
+.wide-area .pin-intersection:not(.on-route) { opacity: 0; }
+.wide-area .leaflet-dist-pill { display: none; }
+.leaflet-pin-label.leaflet-tooltip {
+  width: max-content;
+  max-width: 172px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  border: none !important;
+  padding: 7px 10px !important;
+  border-radius: 12px !important;
+  font-size: 13px !important;
+}
+.leaflet-pin-label small { display: block; color: var(--color-ink-muted); margin-bottom: 2px; }
+@media (max-width: 739px) {
+  #leaflet-map-layer .leaflet-bottom { bottom: var(--sheet-visible, 63dvh); transition: bottom 400ms var(--ease-out); }
+  .leaflet-pin-label.leaflet-tooltip { max-width: 144px; }
 }

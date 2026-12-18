@@ -34,10 +34,10 @@ export function createStore(initialState) {
 */
 export const INITIAL_PLANNER_STATE = {
   dataMode: "demo",
-  mapMode: "svg", // "svg" | "leaflet"
+  mapMode: "leaflet", // "svg" | "leaflet"
   scenarios: ["flooding", "typhoon", "earthquake", "landslide", "volcanic_eruption"],
   selectedScenario: "flooding",
-  selectedStartId: 1,
+  selectedStartId: null,
   locations: [],
   roads: [],
   announcements: [],
