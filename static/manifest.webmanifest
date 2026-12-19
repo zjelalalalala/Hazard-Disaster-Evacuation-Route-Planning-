@@ -1,0 +1,54 @@
+{
+  "id": "/",
+  "name": "NaviGate — Sta. Cruz Evacuation Routes",
+  "short_name": "NaviGate",
+  "description": "Disaster evacuation route planner and road accessibility map for Barangay Sta. Cruz, Antipolo City, Rizal.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f1eee9",
+  "theme_color": "#ffffff",
+  "categories": ["navigation", "utilities", "lifestyle"],
+  "icons": [
+    {
+      "src": "/static/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/images/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Plan evacuation route",
+      "short_name": "Routes",
+      "url": "/",
+      "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Disaster advisories",
+      "short_name": "Advisories",
+      "url": "/announcements",
+      "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Report road hazard",
+      "short_name": "Report",
+      "url": "/report",
+      "icons": [{ "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

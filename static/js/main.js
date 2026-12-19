@@ -118,11 +118,19 @@ async function initAdminLogout() {
   });
 }
 
+function initServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+  });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initTheme();
   initDialogs();
   initBreakUiSwitcher();
   initAdminLogout();
+  initServiceWorker();
 
   const page = document.body.dataset.page;
   if (page === "planner") initPlannerPage();
