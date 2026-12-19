@@ -3,9 +3,9 @@
 A web-based evacuation route planning system for Barangay Sta. Cruz, Antipolo City, Rizal. The application models the barangay road network as an undirected weighted graph (adjacency list) and uses a hand-written implementation of Dijkstra's Shortest Path Algorithm to recommend the nearest reachable evacuation center under five natural disaster scenarios.
 
 ## Group Members
-- **Graph & Algorithm:** [Name 1], [Name 2], [Name 3], [Name 4]
-- **Backend & Database:** John Reimarc A. Sohitado, David Anthony P. Cruz, [Name 3], [Name 4]
-- **Frontend & UI:** [Name 1], [Name 2], [Name 3]
+- **Graph & Algorithm:** Richmond John Ang, Yieandzje Marxois U. Labasbas, Juan Miguel Soriano, Tristen Marie G. Pastorite
+- **Backend & Database:** John Reimarc A. Sohitado, David Anthony P. Cruz, Jea Chelsy Estipona, Reichel Nina Santos
+- **Frontend & UI:** Jaybee Alcantara, Justin Jappi Buma-at, Jezrel M. Labong
 
 ## Core Features
 - **Per-Scenario Shortest Path Routing:** Supports five fixed disaster scenarios (`flooding`, `typhoon`, `earthquake`, `landslide`, and `volcanic_eruption`) with independent road accessibility states (`passable`, `blocked`, `unknown`).
