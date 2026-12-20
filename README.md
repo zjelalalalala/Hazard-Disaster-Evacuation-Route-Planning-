@@ -4,7 +4,7 @@ A web-based evacuation route planning system for Barangay Sta. Cruz, Antipolo Ci
 
 ## Group Members
 - **Graph & Algorithm:** [Name 1], [Name 2], [Name 3], [Name 4]
-- **Backend & Database:** John Reimarc A. Sohitado, [Name 2], [Name 3], [Name 4]
+- **Backend & Database:** John Reimarc A. Sohitado, Jea Estipona, [Name 3], [Name 4]
 - **Frontend & UI:** [Name 1], [Name 2], [Name 3]
 
 ## Core Features
