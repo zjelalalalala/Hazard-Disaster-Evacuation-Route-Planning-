@@ -89,3 +89,8 @@ python -m unittest discover -s tests
 - Residents manually select a predefined starting landmark; the system does not use GPS or live geolocation.
 - Road accessibility statuses and evacuation center capacity figures represent administrative records and static estimates rather than live sensor feeds.
 - Route outputs are decision-support tools and do not guarantee physical safety on the ground.
+
+## Video Presentation
+Here is the prerecorded final project presentation, including the actual software demonstration, and is available through the link below.
+
+https://drive.google.com/file/d/1nBEmFwL0USsurMJMnHMw82GwPJFr8QnX/view?usp=drivesdk
