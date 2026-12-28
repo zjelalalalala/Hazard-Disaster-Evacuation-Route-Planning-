@@ -98,4 +98,4 @@ https://drive.google.com/file/d/1nBEmFwL0USsurMJMnHMw82GwPJFr8QnX/view?usp=drive
 ## Final Documentation
 The completed software implementation report (PDF)
 
-- [NaviGate Final Implementation Report (PDF)](NaviGate_Final_Report (1).pdf)
+- [NaviGate Final Implementation Report (PDF)](NaviGate_Final_Report%20%281%29.pdf)
