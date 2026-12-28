@@ -94,3 +94,8 @@ python -m unittest discover -s tests
 Here is the prerecorded final project presentation, including the actual software demonstration, and is available through the link below.
 
 https://drive.google.com/file/d/1nBEmFwL0USsurMJMnHMw82GwPJFr8QnX/view?usp=drivesdk
+
+## Final Documentation
+The completed software implementation report (PDF)
+
+- [NaviGate Final Implementation Report (PDF)](NaviGate_Final_Report (1).pdf)
